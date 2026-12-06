@@ -98,6 +98,7 @@ function AS:Scan()
 		self.healCastAt = nil
 		self.twist = nil
 		self.lastStoreAt = nil
+		self.provisional = nil
 		self.ironCreed = nil
 	end
 	self.stanceSpellID = Compat.GetActiveStanceSpell()
@@ -372,6 +373,28 @@ end
 -- The Seal cast's own buff change comes right with it; later ones are the
 -- Echo swap (see AS:OnTargetHit).
 local CAST_AURA_WINDOW = 0.3
+-- A buff change only counts for Echo if one of your melee hits on the target
+-- follows within this long. Other buffs change too: a shield soaking a
+-- mob's hit on you, procs from being hit (CurseForge report 2026-12-05: the
+-- Seal of Command Echo timer refilled when mobs hit the player).
+local CONFIRM_WINDOW = 1.0
+
+-- Shows an Echo change from a buff update right away, and takes it back if
+-- no hit on your target confirms it.
+local function provisional(now, store)
+	local undo = { at = now, echo = AS.echo, lastStoreAt = AS.lastStoreAt, twist = AS.twist }
+	local note = store()
+	AS.provisional = undo
+	C_Timer.After(CONFIRM_WINDOW, function()
+		if AS.provisional == undo then
+			AS.provisional = nil
+			AS.echo, AS.lastStoreAt, AS.twist = undo.echo, undo.lastStoreAt, undo.twist
+			AS:Trail("no hit followed: undone")
+			PK:Fire("PK_AURAS_UPDATED")
+		end
+	end)
+	return note
+end
 
 -- Your buffs changing in combat: the game still sends UNIT_AURA, only
 -- its contents are hidden, but whether something was added, removed or
@@ -392,15 +415,19 @@ PK:RegisterEvent("UNIT_AURA", AS, function(_, _, unit, info)
 			local tw = AS.twist
 			local afterCast = not (AS.lastSealCast and now - AS.lastSealCast < CAST_AURA_WINDOW)
 			if tw and added and removed and now - tw.at >= CAST_AURA_WINDOW then
-				AS.twist = nil
-				note = " = Echo swap" .. AS:StoreEcho(tw.seal, now)
-				AS.lastStoreAt = now
+				note = " = Echo swap" .. provisional(now, function()
+					AS.twist = nil
+					AS.lastStoreAt = now
+					return AS:StoreEcho(tw.seal, now)
+				end)
 			elseif updated and not added and not removed and not tw and afterCast and AS:HasUnsealedWrath()
 				and PK.SpecProfile:GetSpec() == "ret" and not AS:TooSoonForSwing(now) then
 				local seal = AS:GetSeal()
 				if seal then
-					note = " = Echo stack" .. AS:StoreEcho(seal, now)
-					AS.lastStoreAt = now
+					note = " = Echo stack" .. provisional(now, function()
+						AS.lastStoreAt = now
+						return AS:StoreEcho(seal, now)
+					end)
 				end
 			end
 			if note then
@@ -590,6 +617,10 @@ function AS:OnTargetHit(physical, crit)
 	if physical and not self:HasUnsealedWrath() then
 		result = " (no Unsealed Wrath)"
 	elseif physical then
+		-- this hit confirms a buff change just counted for Echo
+		if self.provisional and now - self.provisional.at <= CONFIRM_WINDOW then
+			self.provisional = nil
+		end
 		local seal = self:GetSeal()
 		local tw = self.twist
 		if tw and now - tw.at < SWING_GRACE then

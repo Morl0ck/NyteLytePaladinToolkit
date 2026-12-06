@@ -145,6 +145,20 @@ if not MOCK_NO_AURAS then
 	assert(AS:GetEcho().stacks == math.min(3, before + 1), "the hit report after it doesn't count twice")
 	MOCK.fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = {} }) -- another buff, mid-swing
 	assert(AS:GetEcho().stacks == math.min(3, before + 1), "updates between swings don't add stacks")
+	MOCK.runTimers()
+	assert(AS:GetEcho().stacks == math.min(3, before + 1), "a confirmed stack stays")
+	-- A mob hitting you changes your buffs too (a shield soaking it): with no
+	-- hit of yours on the target after it, that isn't an Echo (CurseForge
+	-- report 2026-12-05: the timer refilled when mobs hit the player).
+	MOCK.advance(8)
+	local echoBefore = AS:GetEcho()
+	local leftBefore = AS:Remaining(echoBefore)
+	MOCK.fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = {} })
+	hit("player", "WOUND", "", 1, 0.3) -- the mob's hit on you
+	MOCK.runTimers()
+	local echoAfter = AS:GetEcho()
+	assert(echoAfter and echoAfter.stacks == echoBefore.stacks and math.abs(AS:Remaining(echoAfter) - leftBefore) < 1,
+		"being hit doesn't refill the Echo timer")
 	P.SpecProfile.GetSpec = realSpec
 	AS.swingSpeed = nil
 

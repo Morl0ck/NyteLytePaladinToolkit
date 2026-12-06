@@ -8,6 +8,10 @@
   cast doesn't go off, and comes back to anyone who died.
 - Fixed: Blessing sync used the wrong chat channel in battleground and
   group-finder groups.
+- Fixed: as Ret, the Echo (Seal of Command) timer could refill when a mob
+  hit you. In combat the addon can't see the Echo buff, and other buffs
+  changing (a shield soaking the hit, procs from being hit) looked like a
+  new Echo. Now only your own melee hit on your target counts.
 
 ## 0.13.0
 
