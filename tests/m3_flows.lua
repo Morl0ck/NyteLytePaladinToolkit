@@ -67,6 +67,40 @@ if not MOCK_NO_AURAS then
 	-- Unsealed Wrath (Echo): landed melee hits store the active Seal, up to 3.
 	MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 900011)
 	assert(AS:GetSeal().name == "Seal of Command", "new Seal predicted")
+	-- CurseForge report 2026-12-05: the Seal bar refilled when a mob hit and
+	-- stopped matching the Seal. Two causes, both checked here.
+	do
+		local exp = AS:GetSeal().expirationTime
+		-- 1. Seal of Command's damage is another spell named "Seal of Command";
+		--    the game casts it for you on a hit (no UNIT_SPELLCAST_SENT).
+		local realName = P.Compat.GetSpellName
+		P.Compat.GetSpellName = function(id)
+			if id == 920424 then return "Seal of Command" end
+			return realName(id)
+		end
+		MOCK.advance(5)
+		MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-proc", 920424)
+		assert(AS:GetSeal().expirationTime == exp, "Seal of Command's damage doesn't restart the Seal bar")
+		-- A rank learned since the last spellbook scan is still a real cast.
+		MOCK.fire("UNIT_SPELLCAST_SENT", "player", "", "Cast-r", 920424)
+		MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-r", 920424)
+		assert(AS:GetSeal().expirationTime > exp, "your own cast of a new rank does")
+		P.Compat.GetSpellName = realName
+		exp = AS:GetSeal().expirationTime
+		-- 2. Getting hit rescans your buffs; if the Seal reads but its timer is
+		--    hidden, that isn't "never expires".
+		MOCK.timersHidden = true
+		local seal = { name = "Seal of Command", spellId = 900011, duration = 30, expirationTime = GetTime() + 30 }
+		table.insert(MOCK.auras, seal)
+		rescan()
+		local now = AS:GetSeal()
+		assert(AS:Remaining(now) ~= math.huge and now.expirationTime == exp, "hidden Seal timer doesn't fill the bar")
+		for i, a in ipairs(MOCK.auras) do
+			if a == seal then table.remove(MOCK.auras, i) break end
+		end
+		MOCK.timersHidden = nil
+		MOCK.advance(-5)
+	end
 	assert(not TK:State().taunt, "no taunt label once Seal of Fury is gone")
 	assert(AS:GetEcho() == nil, "a Seal cast alone stores nothing")
 	-- One swing per second unless told otherwise (hits within 0.5 s are one swing).

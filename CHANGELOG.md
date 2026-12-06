@@ -8,6 +8,10 @@
   cast doesn't go off, and comes back to anyone who died.
 - Fixed: Blessing sync used the wrong chat channel in battleground and
   group-finder groups.
+- Fixed: the Seal bar could refill in combat and stop matching your Seal.
+  Two causes: Seal of Command's damage on a hit (a spell with the same
+  name) was taken as a new Seal cast, and a Seal whose timer the game hid
+  was read as "never runs out". Thanks to the player who reported it.
 - Fixed: as Ret, the Echo (Seal of Command) timer could refill when a mob
   hit you. In combat the addon can't see the Echo buff, and other buffs
   changing (a shield soaking the hit, procs from being hit) looked like a

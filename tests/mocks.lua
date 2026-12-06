@@ -581,7 +581,15 @@ if not MOCK_NO_AURAS then
 					sourceUnit = a.mine and "player" or nil }
 			end
 			local a = MOCK.auras[i]
-			if not a or MOCK.combat then
+			if not a then
+				return nil
+			end
+			-- MOCK.timersHidden: in combat the buff reads, but its timer is secret.
+			if MOCK.combat and MOCK.timersHidden then
+				return { name = a.name, spellId = a.spellId, duration = MOCK.secret(), expirationTime = MOCK.secret(),
+					auraInstanceID = i, sourceUnit = "player", isFromPlayerOrPlayerPet = true }
+			end
+			if MOCK.combat then
 				return nil
 			end
 			return {
@@ -651,7 +659,7 @@ C_Secrets = {
 		return true
 	end,
 	ShouldAurasBeSecret = function()
-		return MOCK.combat
+		return MOCK.combat and not MOCK.timersHidden
 	end,
 	ShouldCooldownsBeSecret = function()
 		return MOCK.combat

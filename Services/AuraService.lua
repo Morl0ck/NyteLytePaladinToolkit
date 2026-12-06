@@ -29,8 +29,17 @@ local function readAura(a)
 	if not name or not spellID then
 		return nil
 	end
-	local duration = Secrets.SafeNumber(select(2, Secrets.Field(a, "duration"))) or 0
-	local expiration = Secrets.SafeNumber(select(2, Secrets.Field(a, "expirationTime"))) or 0
+	-- A hidden timer is not "no timer": reading it as 0 ("never expires")
+	-- filled the Seal bar and froze it (CurseForge report 2026-12-05: the
+	-- Seal bar refilled when a mob hit you and stopped matching the Seal).
+	local dState, dRaw = Secrets.Field(a, "duration")
+	local eState, eRaw = Secrets.Field(a, "expirationTime")
+	if dState == Secrets.SECRET or eState == Secrets.SECRET
+		or (dRaw ~= nil and type(dRaw) ~= "number") or (eRaw ~= nil and type(eRaw) ~= "number") then
+		return nil
+	end
+	local duration = Secrets.SafeNumber(dRaw) or 0
+	local expiration = Secrets.SafeNumber(eRaw) or 0
 	return {
 		name = name,
 		spellID = spellID,
@@ -455,6 +464,7 @@ local DEFAULT_DURATION = { TWIST_ECHO = 15, IRON_CREED = 6 } -- Echo: 15 s seen 
 
 -- Registry entry for a cast: any learned rank's ID matches, and if the ID is
 -- new (e.g. a rank learned since the last spellbook scan) the name decides.
+-- Third return: true when only the name matched.
 local function registryKeyFor(spellID)
 	for key, r in pairs(PK.SpellRegistry.byKey) do
 		if r.spellID == spellID or (r.ids and r.ids[spellID]) then
@@ -465,12 +475,23 @@ local function registryKeyFor(spellID)
 	if type(name) == "string" and not Compat.IsSecret(name) then
 		for key, r in pairs(PK.SpellRegistry.byKey) do
 			if r.known and r.name == name then
-				return key, r
+				return key, r, true
 			end
 		end
 	end
 	return nil
 end
+
+-- Spells you started yourself (UNIT_SPELLCAST_SENT). Effects the game casts
+-- for you, like Seal of Command's damage (another spell with the same
+-- name), never send one.
+local sentAt = {}
+PK:RegisterEvent("UNIT_SPELLCAST_SENT", AS, function(_, _, unit, _, _, spellID)
+	local id = Secrets.SafeNumber(spellID)
+	if not Compat.IsSecret(unit) and unit == "player" and id then
+		sentAt[id] = GetTime()
+	end
+end)
 
 local function predictedAura(spellID, name, icon, durationKey)
 	local duration = learnedDuration[spellID] or DEFAULT_DURATION[durationKey or ""] or DEFAULT_SEAL_DURATION
@@ -493,8 +514,14 @@ local function removeWhere(predicate)
 end
 
 function AS:PredictCast(spellID)
-	local key, r = registryKeyFor(spellID)
+	local key, r, byName = registryKeyFor(spellID)
 	if not key then
+		return false
+	end
+	-- A Seal-named spell you didn't cast is the Seal's own effect (Seal of
+	-- Command's damage on a hit), not a new Seal: it must not restart the bar.
+	if byName and r.category == "seal" and not (sentAt[spellID] and GetTime() - sentAt[spellID] < 3) then
+		self:Trail("Seal effect, not a cast")
 		return false
 	end
 	local info = Compat.GetSpellInfo(spellID)
