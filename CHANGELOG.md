@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The Nyte settings window and the copy/paste window can be resized: drag
+  the bottom-right corner, right-click it for the default size. (NyteCore
+  0.9.0, bundled.)
+
 ## 0.13.1
 
 - Fixed: the buff button did nothing in battlegrounds ("All blessed"). The
