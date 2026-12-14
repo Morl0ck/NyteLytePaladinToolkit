@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- Color themes: pick one of ten in the new Themes tab of the Nyte window
+  (`/nyte`). It applies to every Nyte addon after a `/reload`, and the
+  Toolkit's chat lines follow it too. The default look is unchanged.
 - The Nyte settings window and the copy/paste window can be resized: drag
-  the bottom-right corner, right-click it for the default size. (NyteCore
-  0.9.0, bundled.)
+  the bottom-right corner, right-click it for the default size.
+- Both come with NyteCore 0.10.0, which is bundled.
 
 ## 0.13.1
 

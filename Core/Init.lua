@@ -32,10 +32,10 @@ function PK.NewLocale(code)
 end
 local L = PK.L
 
--- Chat prefix in the shared Nyte style: the addon name in the suite accent
--- (NyteCore's accent, ff8a7dff; fixed here because chat can print before
--- NyteCore is ready).
-local PREFIX = "|cff8a7dff"
+-- Chat prefix in the shared Nyte style: the addon name in the suite accent,
+-- which follows the player's NyteCore theme. Chat can print before NyteCore
+-- is ready; those lines use the default purple.
+local EARLY_ACCENT = "ff8a7dff"
 local MAX_ERRORS = 30
 local MAX_DEBUG = 300
 
@@ -96,7 +96,8 @@ function PK:Print(...)
 	for i = 1, select("#", ...) do
 		parts[#parts + 1] = tostring((select(i, ...)))
 	end
-	print(PREFIX .. PK.chatName .. "|r: " .. table.concat(parts, " "))
+	local accent = PK.NC and PK.NC:Hex("accent") or EARLY_ACCENT
+	print("|c" .. accent .. PK.chatName .. "|r: " .. table.concat(parts, " "))
 end
 
 local debugLog = {}

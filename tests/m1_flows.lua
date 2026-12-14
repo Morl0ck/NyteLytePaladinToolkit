@@ -14,6 +14,22 @@ assert(P.Config.ncdb and P.Config.ncdb.ready and P.profile == P.Config.ncdb.prof
 assert(P.NC.modules.lyte and P.NC.modules.lyte.title == "Paladin", "Paladin tab registered")
 assert(P.profile and P.profile.specMode == "auto", "default spec mode")
 
+-- The chat prefix follows the NyteCore theme (purple by default and early).
+do
+	local nc = P.NC
+	P:Print("theme test")
+	assert(MOCK.printed[#MOCK.printed]:find("|c" .. nc:Hex("accent"), 1, true) == 1, "prefix in the theme's accent")
+	local old = nc.style.hex.accent
+	nc.style.hex.accent = "ffff7a1a"
+	P:Print("theme test")
+	assert(MOCK.printed[#MOCK.printed]:find("|cffff7a1a", 1, true) == 1, "prefix follows a theme change")
+	nc.style.hex.accent = old
+	P.NC = nil
+	P:Print("theme test")
+	assert(MOCK.printed[#MOCK.printed]:find("|cff8a7dff", 1, true) == 1, "purple before NyteCore is ready")
+	P.NC = nc
+end
+
 -- Spec switching
 local changes = 0
 P:On("PK_SPEC_CHANGED", "test", function()

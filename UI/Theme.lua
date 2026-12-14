@@ -60,10 +60,8 @@ end
 local function hexOf(name)
 	local token = TOKEN[name] or name
 	local nc = NC()
-	local c = nc and nc.style.colors[token]
-	if c then
-		return string.format("ff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
-			math.floor(c[3] * 255 + 0.5))
+	if nc and nc.style.colors[token] then
+		return nc:Hex(token)
 	end
 	return EARLY_HEX[token] or EARLY_HEX.text
 end
