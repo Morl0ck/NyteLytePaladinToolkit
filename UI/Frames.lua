@@ -61,6 +61,38 @@ local function setDefaults(module)
 	return out
 end
 
+-- Frames that aren't a module of their own: where they start (next to
+-- another frame, until they're dragged) and when they're in use.
+local EXTRA = {
+	Echo = {
+		beside = "SealTracker", x = 40, -- leaves room for Vengeance
+		used = function(spec)
+			return spec == "ret" and PK.Config:IsModuleEnabled("SealTracker", spec)
+				and PK.Config:GetModuleSettings("SealTracker").showEcho == true
+		end,
+	},
+}
+
+local function isUsed(module, spec)
+	local extra = EXTRA[module]
+	if extra then
+		return extra.used(spec)
+	end
+	return PK.Config:IsModuleEnabled(module, spec)
+end
+
+-- The default spot of an extra frame, and per spec the size its neighbour
+-- has there (the Echo used to be part of the Seal Tracker).
+local function besideDefaults(extra)
+	local point = { "LEFT", Frames:GetAnchor(extra.beside), "RIGHT", extra.x, 0 }
+	local sets, saved = {}, db().profile.nyteMovers or {}
+	for _, spec in ipairs({ "holy", "prot", "ret" }) do
+		local pos = saved[moverID(extra.beside) .. "@" .. spec]
+		sets[spec] = { point = point, scale = PK.Config.ClampScale(pos and pos.scale or 1) }
+	end
+	return point, sets
+end
+
 function Frames:GetAnchor(module)
 	local anchor = self.anchors[module]
 	if anchor then
@@ -75,13 +107,17 @@ function Frames:GetAnchor(module)
 	local nc = NC()
 	if nc and db() then
 		local d = Presets.layout[module] or { x = 0, y = 0 }
+		local point, sets = { "CENTER", d.x or 0, d.y or 0 }, setDefaults(module)
+		if EXTRA[module] then
+			point, sets = besideDefaults(EXTRA[module])
+		end
 		-- pick the spec's set first, so nothing is saved outside a spec
 		nc:SetMoverSet(db(), currentSpec())
-		nc:RegisterMover(anchor, moverID(module), { "CENTER", d.x or 0, d.y or 0 },
+		nc:RegisterMover(anchor, moverID(module), point,
 			Presets.MODULE_LABELS[module] or module, db(), {
 				sets = true,
 				scale = true,
-				setDefaults = setDefaults(module),
+				setDefaults = sets,
 				labelFn = function()
 					return label(module)
 				end,
@@ -155,8 +191,8 @@ function Frames:Refresh()
 	end
 	local spec = currentSpec()
 	nc:SetMoverSet(db(), spec)
-	for _, module in ipairs(Presets.MODULES) do
-		local enabled = PK.Config:IsModuleEnabled(module, spec)
+	for _, module in ipairs(Presets.FRAMES) do
+		local enabled = isUsed(module, spec)
 		if enabled then
 			self:GetAnchor(module)
 		end
@@ -190,7 +226,7 @@ function Frames:ResetPositions()
 	end
 	-- every frame, including modules that are off in this spec (their mover
 	-- exists once registered; Refresh hides it again)
-	for _, module in ipairs(Presets.MODULES) do
+	for _, module in ipairs(Presets.FRAMES) do
 		self:GetAnchor(module)
 		nc:ResetMover(moverID(module))
 	end
@@ -367,6 +403,7 @@ end
 PK:On("PK_SPEC_CHANGED", Frames, refresh)
 PK:On("PK_PROFILE_CHANGED", Frames, refresh)
 PK:On("PK_MODULES_CHANGED", Frames, refresh)
+PK:On("PK_SETTINGS_CHANGED", Frames, refresh)
 PK:On("PK_READY", Frames, function()
 	hookMoverCallback()
 	Frames:Refresh()
@@ -385,7 +422,7 @@ end, L["reset frame positions and sizes for the current spec"])
 -- Names accepted by /ptk scale.
 local SCALE_ALIASES = {
 	sentinel = "BuffSentinel", buffs = "BuffSentinel", buffsentinel = "BuffSentinel",
-	seal = "SealTracker", sealtracker = "SealTracker",
+	seal = "SealTracker", sealtracker = "SealTracker", echo = "Echo",
 	cd = "CooldownHUD", cooldowns = "CooldownHUD", hud = "CooldownHUD", cooldownhud = "CooldownHUD",
 	button = "BlessingManager", blessing = "BlessingManager", bless = "BlessingManager",
 	blessingmanager = "BlessingManager",
@@ -394,18 +431,18 @@ local SCALE_ALIASES = {
 
 local function listScales()
 	PK:Print(L["frame sizes for %s:"]:format(PK.SpecProfile.LABELS[currentSpec()]))
-	for _, module in ipairs(Presets.MODULES) do
+	for _, module in ipairs(Presets.FRAMES) do
 		print(string.format("  %s: %d%%", Presets.MODULE_LABELS[module] or module,
 			math.floor(Frames:GetScale(module) * 100 + 0.5)))
 	end
-	print("  " .. L["/ptk scale <sentinel|seal|cd|button|tank|all> <50-200>, or /ptk scale reset"])
+	print("  " .. L["/ptk scale <sentinel|seal|echo|cd|button|tank|all> <50-200>, or /ptk scale reset"])
 	print("  " .. L["Or /ptk unlock and scroll the mouse wheel over a box."])
 end
 
 PK:RegisterCommand("scale", function(args)
 	local which, value = args[1], args[2]
 	if which == "reset" then
-		for _, module in ipairs(Presets.MODULES) do
+		for _, module in ipairs(Presets.FRAMES) do
 			Frames:SetScale(module, Frames:DefaultScale(module))
 		end
 		PK:Print(L["frame sizes reset for %s."]:format(PK.SpecProfile.LABELS[currentSpec()]))
@@ -413,7 +450,7 @@ PK:RegisterCommand("scale", function(args)
 	end
 	local modules
 	if which == "all" then
-		modules = Presets.MODULES
+		modules = Presets.FRAMES
 	elseif which and SCALE_ALIASES[which] then
 		modules = { SCALE_ALIASES[which] }
 	end

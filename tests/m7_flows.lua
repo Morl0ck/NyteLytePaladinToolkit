@@ -1,11 +1,11 @@
 -- Buffs drawn by the game (UI/GameAuras.lua) in the Seal Tracker.
 local P = NyteLytePaladinToolkit
-local GA, ST, AS = P.GameAuras, P.modules.SealTracker, P.AuraService
+local GA, ST, AS, ED = P.GameAuras, P.modules.SealTracker, P.AuraService, P.EchoDisplay
 if MOCK_NO_AURAS then
 	return
 end
 -- Without Blizzard's container (every flow before this one) the guesses stay.
-assert(not ST.GameDraws("ECHO"), "no container: guesses show")
+assert(not ED.GameDraws(), "no container: guesses show")
 
 local realCreate, realSpec = CreateFrame, P.SpecProfile.GetSpec
 local containers = {}
@@ -44,25 +44,31 @@ end
 local spec = "ret"
 P.SpecProfile.GetSpec = function() return spec end
 ST.gameFailed, ST.gameLook = nil, nil
+ED.gameFailed, ED.gameLook = nil, nil
 MOCK.combat = true
 ST:Render()
 assert(#containers == 0, "waits for the end of combat")
 MOCK.combat = false
 MOCK.fire("PLAYER_REGEN_ENABLED")
 MOCK.runTimers()
-local c = containers[1]
+local c, e, glow
+for _, f in ipairs(containers) do
+	if f.slots.seal then c = f elseif f.slots.sun1 then e = f elseif f.slots.suns then glow = f end
+end
+assert(e and glow and not ED.gameFailed and P.db.gameEcho.ok and P.db.gameEcho.glow, "Echo built: " .. tostring(P.db.gameEcho and P.db.gameEcho.err))
 assert(c and not ST.gameFailed and P.db.gameAuras.ok, "built: " .. tostring(P.db.gameAuras and P.db.gameAuras.err))
-assert(c.slots.seal.ids[21084] and c.slots.echo1.ids[1311703] and c.slots.VENGEANCE.ids[20050], "IDs")
+assert(c.slots.seal.ids[21084] and e.slots.sun1.ids[1311703] and c.slots.VENGEANCE.ids[20050], "IDs")
 local function from(slot)
 	local bar = slot.button.calls.SetApplicationBar
 	return bar and bar.minApplications or 0
 end
-assert(from(c.slots.echo1) == 0 and from(c.slots.echo2) == 2 and from(c.slots.echo3) == 3
-	and from(containers[2].slots.glow) == 3 and from(c.slots.vengeanceFull) == 5, "symbols at 1, 2, 3; glow at 3; frame at 5")
+assert(from(e.slots.sun1) == 0 and from(e.slots.sun2) == 2 and from(e.slots.sun3) == 3 and from(e.slots.icon) == 2
+	and from(glow.slots.suns) == 3 and from(glow.slots.icon) == 3 and from(c.slots.vengeanceFull) == 5, "suns at 1, 2, 3; glow at 3")
+assert(e.slots.sun1.on and e.slots.time.on and not e.slots.icon.on and glow.slots.suns.on and not glow.slots.icon.on, "suns by default")
 assert(c.slots.VENGEANCE.on and not c.slots.INFUSION_OF_LIGHT.on and not c.slots.HOLY_SHIELD.on, "Ret's proc only")
 
 -- The guess is hidden for buffs whose ID is certain, kept for the others.
-assert(ST.GameDraws("ECHO") and ST.GameDraws("VENGEANCE"), "checked in game")
+assert(ED.GameDraws() and ST.GameDraws("VENGEANCE"), "checked in game")
 P.db.auraIds.seen.HOLY_SHIELD = nil
 assert(not ST.GameDraws("HOLY_SHIELD"), "not seen yet: the guess stays underneath")
 
@@ -102,23 +108,61 @@ local s = P.Config:GetModuleSettings("SealTracker")
 local oldEcho = s.showEcho
 s.showEcho = false
 ST:Render()
-assert(not c.slots.echo1.on and not c.slots.echo3.on and not containers[2].slots.glow.on, "Echo option off")
+assert(not e.slots.sun1.on and not e.slots.sun3.on and not glow.slots.suns.on, "Echo option off")
 s.showEcho = oldEcho
 ST:Render()
+-- The other look, switched live.
+s.echoLook = "icon"
+P:Fire("PK_SETTINGS_CHANGED")
+assert(e.slots.icon.on and glow.slots.icon.on and not e.slots.sun1.on and not e.slots.time.on and not glow.slots.suns.on, "icon with glow")
+s.echoLook = "suns"
+P:Fire("PK_SETTINGS_CHANGED")
+assert(e.slots.sun2.on and not e.slots.icon.on, "back to the suns")
+
+-- Its own movable frame: Ret only, starts beside the Seal Tracker, saved per spec.
+local nc, F = P.NC, P.Frames
+spec = "ret"
+F:Refresh()
+local m = nc.movers["lyte:Echo"]
+assert(m and m.enabled, "Echo mover for Ret")
+assert(nc:GetMoverPosition("lyte:Echo") == nil, "starts next to the Seal Tracker")
+nc:SetMoverPosition("lyte:Echo", 150, 60)
+assert(P.profile.nyteMovers["lyte:Echo@ret"].x == 150, "saved for Ret")
+assert(F:SetScale("Echo", 1.5) == 1.5 and F:GetScale("Echo") == 1.5, "resizable")
+s.showEcho = false
+P:Fire("PK_SETTINGS_CHANGED")
+assert(not m.enabled, "no box when the Echo is off")
+s.showEcho = oldEcho
+spec = "prot"
+F:Refresh()
+assert(not m.enabled, "no box outside Ret")
+spec = "ret"
+F:ResetPositions()
+assert(nc:GetMoverPosition("lyte:Echo") == nil, "reset puts it back")
+spec = "prot"
 
 -- If the game refuses something later, the old tracker comes back.
 c.SetAuraSlotEnabled = function() error("refused") end
 spec = "ret"
 ST:Render()
-assert(ST.gameFailed and not ST.GameDraws("ECHO") and P.db.gameAuras.ok == false, "falls back to the guesses")
--- and then our own count lights the symbols.
+assert(ST.gameFailed and not ST.GameDraws("VENGEANCE") and P.db.gameAuras.ok == false, "falls back to the guesses")
+e.SetAuraSlotEnabled = c.SetAuraSlotEnabled
+s.echoLook = "icon"
+ST:Render()
+assert(ED.gameFailed and not ED.GameDraws(), "the Echo too")
+s.echoLook = "suns"
+-- and then our own count lights the suns.
 AS.echo = { name = "Echo", sealName = "Seal of Command", copies = { GetTime() + 9, GetTime() + 12 }, stacks = 2,
 	duration = 15, expirationTime = GetTime() + 12, predicted = true }
 ST:UpdateEcho()
-assert(ST.echoLit == 2, "two symbols lit from the guess")
+assert(ED.lit == 2, "two suns lit from the guess")
+s.echoLook = "icon"
+ST:UpdateEcho()
+assert(ED.lit == 2, "and the icon look")
+s.echoLook = "suns"
 AS.echo = nil
 ST:UpdateEcho()
-assert(ST.echoLit == 0, "none without an Echo")
+assert(ED.lit == 0, "none without an Echo")
 P.SpecProfile.GetSpec, CreateFrame = realSpec, realCreate
 ST:Render()
 

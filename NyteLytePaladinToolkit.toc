@@ -49,6 +49,7 @@ UI\Settings.lua
 UI\BlessingGrid.lua
 Modules\Diagnostics.lua
 Modules\BuffSentinel.lua
+Modules\EchoDisplay.lua
 Modules\SealTracker.lua
 Modules\CooldownHUD.lua
 Modules\TankKit.lua

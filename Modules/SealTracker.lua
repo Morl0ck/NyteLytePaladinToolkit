@@ -5,11 +5,8 @@ local _, PK = ...
 -- predicted from your own cast (marked with *) while buffs can't be read.
 -- Judgement no longer consumes Seals in Forever, so there is no
 -- "consumed" state. Holy defaults to a smaller frame (layout scale 0.8).
--- Ret: Unsealed Wrath's Echo shows as three symbols after the bar (hammer,
--- shield, sun) that light up with each stack, all three glowing at the full
--- three, over the stored Seal's icon and the time left. It only shows state;
--- it never suggests when to twist.
--- The Seal bar, Echo and the spec procs are drawn by the game on top of all
+-- Ret's Echo stacks have their own movable frame: Modules/EchoDisplay.lua.
+-- The Seal bar and the spec procs are drawn by the game on top of all
 -- that (UI/GameAuras.lua), exact in combat too. What's underneath is the
 -- guess: it shows if the game's version isn't available, and it still drives
 -- the last-seconds warning and the sounds.
@@ -24,18 +21,6 @@ local container, icon, bar, nameText, timeText, echoIcon, adviceIcon, adviceLabe
 local procIcons = {}
 local game, warnLayer -- the game-drawn version (nil until built)
 local PROC_SIZE = 24
--- Echo symbols (tools/make_echo_art.py). The pictures have room for their
--- halo, so they are bigger than the step between them.
-local SYMBOLS = { "Hammer", "Shield", "Sun" }
-local SYMBOL_SIZE, SYMBOL_STEP = 44, 28
-local echoRow, echoPulse, gameGlow
-local function media(name)
-	return "Interface\\AddOns\\NyteLytePaladinToolkit\\Media\\Echo" .. name
-end
--- Left edge of symbol i from the row's left edge.
-local function symbolX(i)
-	return (i - 1) * SYMBOL_STEP - (SYMBOL_SIZE - SYMBOL_STEP) / 2
-end
 local current
 
 local function settings()
@@ -87,49 +72,7 @@ local function build()
 
 	echoIcon = Frames:AcquireIcon(container, 24)
 	echoIcon:SetPoint("LEFT", bar, "RIGHT", 6, 0)
-	echoIcon:Hide() -- only marks the spot; the symbols are drawn here:
-	echoRow = CreateFrame("Frame", nil, container)
-	echoRow:SetPoint("LEFT", echoIcon, "LEFT", 0, 0)
-	echoRow:SetSize(#SYMBOLS * SYMBOL_STEP, PROC_SIZE)
-	echoRow.empty, echoRow.lit = {}, {}
-	for i, name in ipairs(SYMBOLS) do
-		for kind, layer in pairs({ empty = "BORDER", lit = "ARTWORK" }) do
-			local t = echoRow:CreateTexture(nil, layer)
-			t:SetTexture(media(name .. (kind == "lit" and "Lit" or "Empty")))
-			t:SetSize(SYMBOL_SIZE, SYMBOL_SIZE)
-			t:SetPoint("LEFT", symbolX(i), 0)
-			echoRow[kind][i] = t
-		end
-	end
-	echoRow.seal = echoRow:CreateTexture(nil, "ARTWORK")
-	echoRow.seal:SetSize(12, 12)
-	echoRow.seal:SetPoint("TOP", -12, -PROC_SIZE - 4)
-	echoRow.seal:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	echoRow.time = PK.Theme.Text(echoRow, "", "small", "text", "OVERLAY", "OUTLINE")
-	echoRow.time:SetPoint("LEFT", echoRow.seal, "RIGHT", 3, 0)
-	echoRow:Hide()
-	-- The glow behind three lit symbols, breathing. This frame fades, and
-	-- whatever sits on it (the game's version too) fades along.
-	echoPulse = CreateFrame("Frame", nil, container)
-	echoPulse:SetAllPoints(echoRow)
-	echoPulse.glow = echoPulse:CreateTexture(nil, "BACKGROUND")
-	echoPulse.glow:SetTexture(media("Glow"))
-	echoPulse.glow:SetPoint("CENTER")
-	echoPulse.glow:SetSize(#SYMBOLS * SYMBOL_STEP + 50, 74)
-	echoPulse.glow:Hide()
-	local breathe = echoPulse.CreateAnimationGroup and echoPulse:CreateAnimationGroup()
-	if breathe then
-		breathe:SetLooping("BOUNCE")
-		local a = breathe:CreateAnimation("Alpha")
-		a:SetFromAlpha(1)
-		a:SetToAlpha(0.35)
-		a:SetDuration(0.7)
-		breathe:Play()
-		-- (a hidden frame's animation stops)
-		echoPulse:SetScript("OnShow", function()
-			breathe:Play()
-		end)
-	end
+	echoIcon:Hide() -- only marks where the proc icons start
 
 	-- Holy reminder: "Light" (boss without your Judgement of Light) or
 	-- "Mana" (low mana; its alpha comes straight from the game, see HolySeals).
@@ -241,47 +184,28 @@ local function stackLook(f, stacks, borderAt, glowAt)
 	PK.Theme.SetGlow(f, glow)
 end
 
--- Where proc icon `slot` starts, from the Echo spot: after the symbols for
--- Ret, after the one reminder icon for the others.
+-- Where proc icon `slot` starts, right of the bar: first for Ret, after the
+-- one reminder icon for the others.
 local function procX(slot)
-	local first = PROC_SIZE + 8
-	if PK.SpecProfile:GetSpec() == "ret" then
-		first = settings().showEcho and #SYMBOLS * SYMBOL_STEP + 12 or 0
-	end
+	local first = PK.SpecProfile:GetSpec() == "ret" and 0 or PROC_SIZE + 8
 	return first + (slot - 1) * (PROC_SIZE + 8)
 end
 
 -- Max stacks per proc: Vengeance 5.
 local PROC_LOOK = { VENGEANCE = { glowAt = 5 }, INFUSION_OF_LIGHT = { glowAt = 1 } }
 
+local DRAW = { timer = showTimer, stacks = showStacks, border = stackLook } -- for the Echo icon
+
 function M:UpdateEcho()
 	if not echoIcon then
 		return
 	end
-	local echo, source = PK.AuraService:GetEcho()
-	-- The empty symbols: in combat as Ret, and whenever there is an Echo.
-	local ret = PK.SpecProfile:GetSpec() == "ret"
-	local show = settings().showEcho and (echo ~= nil or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath()))
-	echoRow:SetShown(show and true or false)
-	-- Lit ones from our guess, unless the game draws them on top.
-	local mine = show and echo and not M.GameDraws("ECHO") and echo or nil
-	local stacks = mine and math.max(1, mine.stacks or 1) or 0
-	for i, t in ipairs(echoRow.lit) do
-		t:SetShown(i <= stacks)
-	end
-	echoPulse.glow:SetShown(stacks >= #SYMBOLS)
-	echoRow.seal:SetShown(mine ~= nil)
-	local left = mine and AS:Remaining(mine)
-	if mine then
-		echoRow.seal:SetTexture(mine.icon or 134400)
-	end
-	echoRow.time:SetText((left and left ~= math.huge) and (string.format("%.0f", left) .. (source == "predicted" and "*" or "")) or "")
-	self.echoLit = stacks
+	PK.EchoDisplay:Update(DRAW)
 	self:UpdateProcs()
 end
 
 -- Spec procs (Ret: Vengeance, Holy: Infusion of Light, Prot: Holy Shield)
--- to the right of the Echo / reminder slot.
+-- right of the bar (and the reminder slot).
 function M:UpdateProcs()
 	if not echoIcon then
 		return
@@ -330,10 +254,6 @@ local function buildGame()
 	local GA = PK.GameAuras
 	game = GA:Create(container, 12, {
 		{ key = "seal", ids = "SEAL", kind = "bar" },
-		{ key = "echo1", ids = "ECHO", kind = "symbol", size = SYMBOL_SIZE, texture = media("HammerLit") },
-		{ key = "echo2", ids = "ECHO", kind = "symbol", size = SYMBOL_SIZE, texture = media("ShieldLit"), frameAt = 2 },
-		{ key = "echo3", ids = "ECHO", kind = "symbol", size = SYMBOL_SIZE, texture = media("SunLit"), frameAt = 3 },
-		{ key = "echoTime", ids = "ECHO", kind = "time", size = 12 },
 		{ key = "VENGEANCE", ids = "VENGEANCE", kind = "icon", size = PROC_SIZE },
 		{ key = "vengeanceFull", ids = "VENGEANCE", kind = "frame", size = PROC_SIZE, frameAt = 5 },
 		{ key = "INFUSION_OF_LIGHT", ids = "INFUSION_OF_LIGHT", kind = "icon", size = PROC_SIZE, always = true },
@@ -342,11 +262,6 @@ local function buildGame()
 	if not game then
 		return
 	end
-	-- On the breathing frame, below the symbols. Nice to have: no glow if it fails.
-	gameGlow = GA:Create(echoPulse, 8, {
-		{ key = "glow", ids = "ECHO", kind = "symbol", size = #SYMBOLS * SYMBOL_STEP + 50, height = 74,
-			texture = media("Glow"), frameAt = 3 },
-	})
 	-- The last-seconds warning, above the game's bar (it can't be recolored).
 	warnLayer = CreateFrame("Frame", nil, container)
 	warnLayer:SetFrameLevel((container:GetFrameLevel() or 1) + 40)
@@ -388,14 +303,6 @@ local function placeGame()
 	warnLayer.tint:SetShown(s.showBar and true or false)
 	game:Place("seal", true, icon)
 	local spec = PK.SpecProfile:GetSpec()
-	local echo = s.showEcho and true or false
-	for i = 1, #SYMBOLS do
-		game:Place("echo" .. i, echo, echoIcon, symbolX(i))
-	end
-	game:Place("echoTime", echo, echoIcon, #SYMBOLS * SYMBOL_STEP / 2 - 18, -PROC_SIZE / 2 - 10)
-	if gameGlow then
-		gameGlow:Place("glow", echo, echoIcon, -25)
-	end
 	local slotOf = {}
 	if s.showProcs ~= false then
 		for i, key in ipairs(AS.PROCS[spec] or {}) do
@@ -418,7 +325,7 @@ function M:UpdateGame()
 		return
 	end
 	local s = settings()
-	local look = table.concat({ s.iconSize or 30, tostring(s.showBar), tostring(s.showEcho), tostring(s.showProcs),
+	local look = table.concat({ s.iconSize or 30, tostring(s.showBar), tostring(s.showProcs),
 		PK.SpecProfile:GetSpec() }, " ")
 	if look == self.gameLook then
 		return
@@ -441,10 +348,6 @@ function M:UpdateGame()
 			if game then
 				pcall(game.container.Hide, game.container)
 				game = nil
-				if gameGlow then
-					pcall(gameGlow.container.Hide, gameGlow.container)
-					gameGlow = nil
-				end
 			end
 			if warnLayer then
 				warnLayer:Hide()
@@ -574,6 +477,7 @@ function M:Render()
 
 	if not knowsSeal() then
 		container:Hide()
+		PK.EchoDisplay:Hide()
 		return
 	end
 	container:Show()
@@ -635,6 +539,7 @@ function M:OnDisable()
 	PK:UnregisterEvent("PLAYER_REGEN_DISABLED", self)
 	PK:UnregisterEvent("PLAYER_REGEN_ENABLED", self)
 	current = nil
+	PK.EchoDisplay:Hide()
 	if container then
 		container:Hide()
 	end

@@ -10,8 +10,13 @@ PK.Presets = Presets
 -- Module order as shown in settings.
 Presets.MODULES = { "BuffSentinel", "SealTracker", "CooldownHUD", "BlessingManager", "TankKit" }
 
+-- Everything with its own movable frame: the modules, plus the Seal
+-- Tracker's Echo stacks (Ret).
+Presets.FRAMES = { "BuffSentinel", "SealTracker", "Echo", "CooldownHUD", "BlessingManager", "TankKit" }
+
 local L = PK.L
 Presets.MODULE_LABELS = {
+	Echo = L["Echo stacks"],
 	BuffSentinel = L["Buff Sentinel (missing buffs)"],
 	SealTracker = L["Seal Tracker"],
 	CooldownHUD = L["Cooldown HUD"],
@@ -21,6 +26,7 @@ Presets.MODULE_LABELS = {
 
 -- Short names for the frame-size rows.
 Presets.SHORT_LABELS = {
+	Echo = L["Echo stacks"],
 	BuffSentinel = L["Buff Sentinel"],
 	SealTracker = L["Seal Tracker"],
 	CooldownHUD = L["Cooldown bar"],
@@ -117,7 +123,8 @@ Presets.moduleSettings = {
 	SealTracker = {
 		showBar = true,
 		iconSize = 30,
-		showEcho = true, -- Twist of Light Echo (Ret talent) next to the Seal
+		showEcho = true, -- Unsealed Wrath's Echo stacks (Ret), in their own frame
+		echoLook = "suns", -- "suns" (three that light up) or "icon" (the game's icon with a glow)
 		showProcs = true, -- proc stacks next to the Seal: Vengeance, Infusion of Light, Holy Shield
 		warnSeconds = 5, -- in combat, warn this long before the Seal runs out (0 = off)
 		warnSound = false,

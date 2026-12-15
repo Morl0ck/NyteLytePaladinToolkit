@@ -6,9 +6,12 @@
   Shield are now drawn by the game itself, so their stacks and timers are the
   real ones, even in the middle of a fight. No more `*` guesses. The old way
   stays as a backup, for example after a `/reload` in a battleground.
-- **New Echo look:** three Paladin symbols, a hammer, a shield and a sun,
-  light up with each Echo stack and glow together at three. Below them: the
-  Seal the Echo holds and the time left.
+- **New Echo look:** three suns in rising steps light up with each Echo
+  stack and glow together at three, with the Seal the Echo holds and the time
+  left below. Prefer the plain icon? Pick "Icon with glow" under Echo look in
+  `/ptk`.
+- The Echo stacks are a frame of their own: move and resize them with
+  `/ptk unlock`, like the others.
 - Vengeance gets a thick gold frame at 5 stacks and Infusion of Light while
   it's up, instead of the rotating glow. A single stack shows no number.
 - Fixed: between fights in a battleground the addon could say "No Seal" and

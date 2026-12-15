@@ -72,7 +72,7 @@ local OPTIONS = {
 	end, function(v)
 		ms("SealTracker").showProcs = v
 	end },
-	{ L["Seal Tracker: Twist of Light Echo (Ret)"], function()
+	{ L["Seal Tracker: Echo stacks (Ret)"], function()
 		return ms("SealTracker").showEcho
 	end, function(v)
 		ms("SealTracker").showEcho = v
@@ -307,7 +307,7 @@ local function Build(parent)
 	-- Frame sizes for the active spec (saved per spec, like positions).
 	scaleHeader = section(L["Frame size"])
 	local half = (W - 20) / 2
-	for i, module in ipairs(Presets.MODULES) do
+	for i, module in ipairs(Presets.FRAMES) do
 		local col = (i - 1) % 2
 		local s = NC:CreateSlider(parent, Presets.SHORT_LABELS[module] or module, 50, 200, 5, function()
 			return math.floor(PK.Frames:GetScale(module) * 100 + 0.5)
@@ -315,7 +315,7 @@ local function Build(parent)
 			PK.Frames:SetScale(module, v / 100)
 		end, half)
 		s:SetPoint("TOPLEFT", parent, "TOPLEFT", col * (half + 20), y)
-		if col == 1 or i == #Presets.MODULES then
+		if col == 1 or i == #Presets.FRAMES then
 			y = y - 32 - st.gap - 4
 		end
 	end
@@ -331,7 +331,16 @@ local function Build(parent)
 			PK:Fire("PK_SETTINGS_CHANGED")
 		end, W), 0, 2)
 	end
-	y = y - 6
+	y = y - 4
+	place(NC:CreateDropdown(parent, L["Echo look"], function()
+		return { { value = "suns", text = L["Glowing suns"] }, { value = "icon", text = L["Icon with glow"] } }
+	end, function()
+		return ms("SealTracker").echoLook == "icon" and "icon" or "suns"
+	end, function(v)
+		ms("SealTracker").echoLook = v
+		PK:Fire("PK_SETTINGS_CHANGED")
+	end, 330))
+	y = y - 4
 	note(L["Edit this spec's cooldown bar with /ptk cd (list, add, remove, reset)."])
 
 	-- Sounds: which sound each warning plays.

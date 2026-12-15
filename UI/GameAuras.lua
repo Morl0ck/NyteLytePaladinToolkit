@@ -364,6 +364,9 @@ function DRESS.symbol(button, slot)
 	local t = host:CreateTexture(nil, "ARTWORK")
 	t:SetTexture(slot.texture)
 	t:SetAllPoints()
+	if slot.add then
+		t:SetBlendMode("ADD") -- light, for glows
+	end
 	if slot.frameAt then
 		button:SetApplicationBar(host, { minApplications = slot.frameAt, maxApplications = slot.frameAt + 1 })
 	end
