@@ -643,6 +643,11 @@ if not MOCK_NO_AURAS then
 	R:Scan()
 	assert(P.Comm:Channel() == "INSTANCE_CHAT", "battleground sync channel")
 	assert(b:GetAttribute("type") == "spell" and b:GetAttribute("unit") == "player" and BM.needingCount == 3, "BG: button armed")
+	-- The next person's real Blessing is drawn by the game, not claimed by us.
+	local watched
+	BM.realBuff = { slots = { BLESSING_MIGHT = {} }, Watch = function(_, unit, key) watched = unit and (unit .. " " .. key) return true end }
+	BM:UpdateButtonText()
+	assert(watched == "player BLESSING_MIGHT", "shows the next target's real Blessing: " .. tostring(watched))
 	local function press()
 		b:GetScript("PostClick")(b)
 	end
@@ -674,6 +679,14 @@ if not MOCK_NO_AURAS then
 	end
 	SlashCmdList.NYTELYTEPALADINTOOLKIT("buffs")
 	assert(MOCK.printed[#MOCK.printed]:find("Battleground"), "/ptk buffs explains")
+	-- A /reload keeps what you cast this match; a new match starts clean.
+	local before = BM.needingCount
+	MOCK.fire("PLAYER_ENTERING_WORLD", false, true)
+	R:Scan()
+	assert(BM.needingCount == before and before < 3, "reload mid-match remembers")
+	MOCK.fire("PLAYER_ENTERING_WORLD", false, false)
+	R:Scan()
+	assert(BM.needingCount == 3, "new match: clean")
 	-- Leaving forgets it all.
 	UnitIsDeadOrGhost = realDead
 	MOCK.hideAuras, MOCK.instanceGroup = nil, nil
@@ -681,6 +694,8 @@ if not MOCK_NO_AURAS then
 	MOCK.fire("PLAYER_ENTERING_WORLD")
 	R:Scan()
 	assert(R.members[1].guess == nil and R.members[1].buffs, "outside: real buffs again")
+	assert(watched == nil and P.db.pvpGiven == nil, "outside: nothing left over")
+	BM.realBuff = nil
 end
 
 M6_OK = true

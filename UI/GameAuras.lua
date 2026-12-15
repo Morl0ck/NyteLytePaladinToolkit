@@ -32,6 +32,12 @@ local KNOWN = {
 	INFUSION_OF_LIGHT = { 426065, 437063 },
 	HOLY_SHIELD = { 20925 },
 	SEAL = {},
+	-- Every rank, normal and Greater (shown on group members in PvP matches).
+	BLESSING_MIGHT = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916 },
+	BLESSING_WISDOM = { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918 },
+	BLESSING_KINGS = { 20217, 25898 },
+	BLESSING_LIGHT = { 19977, 19978, 19979 },
+	BLESSING_SALVATION = { 1038 },
 }
 -- Buffs whose IDs were checked in game: the guess is hidden for these even
 -- before one has been read. The others first have to be seen once.
@@ -41,6 +47,8 @@ local CHECKED = { ECHO = true, VENGEANCE = true }
 local RANGES = { { 19000, 33000 }, { 425000, 440000 }, { 1300000, 1335000 } }
 -- Spell name calls can be slow on this client: at most this many
 -- milliseconds (or IDs, without a clock) per frame.
+-- Raise when a key is added to KNOWN: searches again on this game build.
+local SEARCH_VERSION = 2
 local MS_PER_STEP, IDS_PER_STEP = 2, 1500
 
 -- Changes while the game allows them --------------------------------------------------
@@ -217,7 +225,7 @@ end
 -- Looks up every ID in RANGES by name, a few per frame. Once per game build.
 function GA:Search()
 	local saved = store()
-	if self.searching or not saved or saved.searched then
+	if self.searching or not saved or saved.searched == SEARCH_VERSION then
 		return
 	end
 	self.searching = true
@@ -238,7 +246,7 @@ function GA:Search()
 				range = range + 1
 				if not RANGES[range] then
 					self.searching = nil
-					saved.searched = true
+					saved.searched = SEARCH_VERSION
 					notify(changed)
 					return
 				end
@@ -373,13 +381,17 @@ function DRESS.symbol(button, slot)
 	end
 end
 
--- A small icon with the seconds left next to it.
+-- A small icon with the time left next to it. slot.rightOf: region it sits
+-- next to for good (it follows that region's size even while locked).
 function DRESS.time(button, slot)
 	button:SetSize(slot.size, slot.size)
 	addIcon(button, button)
 	local left = PK.Theme.Text(button, "", "small", "text", "OVERLAY", "OUTLINE")
 	left:SetPoint("LEFT", button, "RIGHT", 3, 0)
 	button:SetDurationText(left)
+	if slot.rightOf then
+		button:SetPoint("LEFT", slot.rightOf, "RIGHT", 6, 0)
+	end
 end
 
 -- Icon plus a draining bar with the seconds left. Covers what is under it.
@@ -454,6 +466,38 @@ function GA:Create(parent, level, slots)
 		display:UpdateIDs(key)
 	end
 	return display
+end
+
+-- Shows one slot (nil: none) for a group member. The container itself isn't
+-- locked while buffs are hidden, only its buttons, so this also works in
+-- combat and PvP matches. `who` tells raid slots that changed owner apart.
+-- False if the game refused.
+function Display:Watch(unit, name, who)
+	if self.watched and self.watching == name and (not name or (self.unit == unit and self.who == who)) then
+		return true
+	end
+	local ok, err = pcall(function()
+		if unit and self.unit ~= unit then
+			self.container:SetUnit(unit)
+			self.unit = unit
+		elseif unit and self.who ~= who then
+			self.container:UpdateAllAuras() -- same raid slot, someone else in it
+		end
+		self.who = who
+		for key, slot in pairs(self.slots) do
+			local on = key == name
+			if slot.enabled ~= on then
+				self.container:SetAuraSlotEnabled(key, on)
+				slot.enabled = on
+			end
+		end
+		self.watched, self.watching = true, name
+	end)
+	if not ok then
+		GA.failure = ("watch: " .. tostring(err)):sub(1, 300)
+		self.watched = nil
+	end
+	return ok
 end
 
 function Display:UpdateIDs(key)

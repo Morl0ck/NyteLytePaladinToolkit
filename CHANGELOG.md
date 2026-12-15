@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Battlegrounds: the buff button now shows the real Blessing on the next
+  person, with its real time left, drawn by the game. Before, it said "not
+  blessed yet" about people another Paladin had already blessed.
+- Battlegrounds: the count now says "not blessed by you". The game hides
+  everyone's buffs there, so your own casts are all the addon can count.
+- Battlegrounds: a /reload no longer forgets who you blessed this match.
+- Blessings (normal and Greater) use their real length once it has been seen,
+  instead of always 60 minutes.
 - Infusion of Light is drawn by the game from your first fight on. Before,
   the addon first had to see the buff once outside combat and showed its
   estimate until then.

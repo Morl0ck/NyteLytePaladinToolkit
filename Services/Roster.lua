@@ -103,6 +103,12 @@ local function readBlessings(unit, nameMap, oaths)
 		local key = nameMap[name]
 		if key then
 			local exp = Secrets.SafeNumber(select(2, Secrets.Field(a, "expirationTime"))) or 0
+			-- Real length per Blessing name (a Greater one has its own).
+			local length = Secrets.SafeNumber(select(2, Secrets.Field(a, "duration")))
+			if length and length > 60 and PK.db then
+				PK.db.blessingLengths = PK.db.blessingLengths or {}
+				PK.db.blessingLengths[name] = length
+			end
 			-- Keep the longest copy if the blessing shows up twice.
 			if set[key] == nil or exp == 0 or (set[key] ~= 0 and exp > set[key]) then
 				set[key] = exp
@@ -258,8 +264,13 @@ end
 -- In a PvP match nothing announces a death or someone coming into range, so
 -- look every few seconds (deaths also during combat, scans only outside it).
 local pvpTicker
-PK:RegisterEvent("PLAYER_ENTERING_WORLD", Roster, function()
-	given, tried = {}, {}
+PK:RegisterEvent("PLAYER_ENTERING_WORLD", Roster, function(_, _, _, isReload)
+	-- A /reload mid-match must not forget who you blessed.
+	local kept = isReload and Compat.InPvPMatch() and PK.db and PK.db.pvpGiven
+	given, tried = type(kept) == "table" and kept or {}, {}
+	if PK.db then
+		PK.db.pvpGiven = Compat.InPvPMatch() and given or nil
+	end
 	if pvpTicker then
 		pvpTicker:Cancel()
 		pvpTicker = nil

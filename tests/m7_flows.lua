@@ -194,3 +194,49 @@ AS:Scan()
 assert(not AS.frozen and select(2, AS:GetSeal()) == "aura", "readable again afterwards")
 MOCK.auras[#MOCK.auras] = nil
 AS:Scan()
+
+-- Battlegrounds: the buff button shows the real Blessing on the next person
+-- (found 2026-12-15: "not blessed yet" on someone with Kings).
+do
+	local shown, unit, refreshed = {}, nil, 0
+	local realC = CreateFrame
+	CreateFrame = function(kind, name, parent, template)
+		local f = realC(kind, name, parent, template)
+		if kind == "AuraContainer" then
+			f.AddAuraSlot = function(_, key, _, opts)
+				assert(next(opts.candidateFilters.includeSpellIDs), key .. ": IDs")
+				shown[key] = true
+				opts.initializeFrame(MOCK.newFrame("AuraButton"))
+			end
+			f.SetAuraSlotEnabled = function(_, key, on) shown[key] = on end
+			f.SetUnit = function(_, u) unit = u end
+			f.UpdateAllAuras = function() refreshed = refreshed + 1 end
+		end
+		return f
+	end
+	MOCK.hideAuras = true -- built during a match, after a /reload
+	local slots = {}
+	for _, key in ipairs(P.Blessings.ASSIGNABLE) do
+		slots[#slots + 1] = { key = key, ids = key, kind = "time", size = 16 }
+	end
+	local d = assert(GA:Create(UIParent, 3, slots), "built while buffs are hidden: " .. tostring(GA.failure))
+	d:Watch(nil, nil)
+	for key, on in pairs(shown) do
+		assert(not on, key .. " hidden until there is someone to show")
+	end
+	assert(d:Watch("raid4", "BLESSING_KINGS", "Orn Ulf") and unit == "raid4" and shown.BLESSING_KINGS
+		and not shown.BLESSING_MIGHT, "shows that person's Kings")
+	assert(d:Watch("raid4", "BLESSING_KINGS", "Someone Else") and refreshed == 1, "raid slot changed owner")
+	assert(d:Watch(nil, nil) and not shown.BLESSING_KINGS, "cleared")
+	assert(GA:IDs("BLESSING_KINGS")[25898] and GA:IDs("BLESSING_KINGS")[20217], "normal and Greater")
+	MOCK.hideAuras, CreateFrame = nil, realC
+end
+
+-- The real length of a Blessing is remembered by name.
+do
+	MOCK.auras[#MOCK.auras + 1] = { name = "Blessing of Might", spellId = 19740, duration = 7200, expirationTime = GetTime() + 7000 }
+	P.Roster:Scan()
+	assert(P.db.blessingLengths["Blessing of Might"] == 7200, "length learned")
+	MOCK.auras[#MOCK.auras] = nil
+	P.Roster:Scan()
+end

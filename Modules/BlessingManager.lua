@@ -65,7 +65,7 @@ M.rowStats = { accepted = 0, rejected = 0 }
 local BUTTON_NAME = "NyteLytePaladinToolkitBuffButton"
 local button, gridButton, countText, targetText, classIcon
 local preCombatNeeding, awaitingPostCombat = 0, false
-local BLESSING_DURATION = 3600 -- Forever: every Blessing lasts 60 minutes
+local BLESSING_DURATION = 3600 -- until the real length has been read (Roster)
 local QUEUE_MAX = 40
 local LOG_MAX = 60
 M.queue = {} -- what the button works through in combat (B.BuildQueue)
@@ -467,6 +467,50 @@ local function blessingSpell(key)
 	return nil
 end
 
+-- How long the Blessing you just cast lasts.
+local function blessingLength(key, greater)
+	local r = PK.SpellRegistry:Get(greater and GREATER_OF[key] or key)
+	local known = PK.db and PK.db.blessingLengths
+	return known and r and known[r.name] or BLESSING_DURATION
+end
+
+-- "N need it". While the game hides buffs it only knows your own casts.
+local function countLabel(needing, hidden)
+	if needing == 0 then
+		return ""
+	elseif hidden then
+		return Theme.Color("dim", L["%d not blessed by you"]:format(needing))
+	end
+	return Theme.Color("gold", (needing == 1 and L["%d needs it"] or L["%d need it"]):format(needing))
+end
+
+local function anyHidden(members)
+	for _, m in ipairs(members) do
+		if m.hidden then
+			return true
+		end
+	end
+	return false
+end
+
+-- The real Blessing on the next target, drawn by the game (PvP matches).
+local function watchRealBuff(n)
+	local realBuff = M.realBuff
+	if not realBuff then
+		return false
+	end
+	if n and n.hidden and n.unit and realBuff.slots[n.key] then
+		local ok = realBuff:Watch(n.unit, n.key, n.name)
+		if not ok and not M.watchFailed then
+			M.watchFailed = true
+			log("realBuffRefused", { err = PK.GameAuras.failure })
+		end
+		return ok
+	end
+	realBuff:Watch(nil, nil)
+	return false
+end
+
 function M:SetUseGreater(on)
 	settings().useGreater = on and true or false
 	PK:Fire("PK_SETTINGS_CHANGED")
@@ -488,6 +532,7 @@ function M:UpdateButton()
 		local shouldShow = M.enabled and (inGroup() or settings().showWhenSolo)
 		if not shouldShow then
 			button:Hide()
+			watchRealBuff(nil)
 			return
 		end
 		button:Show()
@@ -503,7 +548,7 @@ function M:UpdateButton()
 		if needing == 0 then
 			M:SetPulse(false)
 		end
-		M.next = target and { name = target.name, class = target.class, key = key, left = left, reason = reason,
+		M.next = target and { unit = target.unit, name = target.name, class = target.class, key = key, left = left, reason = reason,
 			hidden = target.hidden }
 		M:SetQueue(B.BuildQueue(eff, me(), members, now, refreshSec, settings().refreshLowest, QUEUE_MAX))
 		if target then
@@ -521,7 +566,7 @@ function M:UpdateButton()
 			button.icon:SetDesaturated(true)
 		end
 		M:UpdateButtonText()
-		countText:SetText(needing > 0 and Theme.Color("gold", (needing == 1 and L["%d needs it"] or L["%d need it"]):format(needing)) or "")
+		countText:SetText(countLabel(needing, anyHidden(members)))
 	end)
 end
 
@@ -624,10 +669,11 @@ function M:UpdateButtonText()
 	if PK.Compat.InCombat() then
 		local q = self:CombatNext()
 		if q ~= false then
-			n = q and { name = q.member.name, class = q.member.class, key = q.key, left = q.left, reason = q.reason,
+			n = q and { unit = q.member.unit, name = q.member.name, class = q.member.class, key = q.key, left = q.left, reason = q.reason,
 				hidden = q.member.hidden }
 		end
 	end
+	local drawn = watchRealBuff(n)
 	if not n then
 		classIcon:Hide()
 		targetText:SetText(Theme.Color("dim", PK.Compat.InCombat() and self.cycling and L["Queue done"] or L["All blessed"]))
@@ -639,8 +685,10 @@ function M:UpdateButtonText()
 		classIcon:Hide()
 	end
 	local status
-	if n.reason == "missing" and n.hidden then
-		status = Theme.Color("dim", L["not blessed yet"])
+	if drawn then
+		status = "" -- the game shows the real Blessing and its time instead
+	elseif n.reason == "missing" and n.hidden then
+		status = Theme.Color("dim", L["not by you yet"])
 	elseif n.reason == "missing" then
 		status = Theme.Color("alarm", L["missing"])
 	elseif n.reason == "expiring" then
@@ -648,7 +696,7 @@ function M:UpdateButtonText()
 	else
 		status = Theme.Color("dim", L["refresh (%s)"]:format(formatLeft(n.left)))
 	end
-	targetText:SetText(classColor(n.class, n.name) .. " " .. status)
+	targetText:SetText(classColor(n.class, n.name) .. (status ~= "" and " " .. status or ""))
 end
 
 -- Runs inside the button (restricted secure code) before each click. In
@@ -753,7 +801,7 @@ local function buildButton()
 		local n = M.next
 		if n then
 			GameTooltip:AddLine(L["Next press: %s on %s"]:format(n.key and localName(n.key) or L["Blessing"], n.name)
-				.. " (" .. (n.reason == "missing" and L["missing"] or L["%s left"]:format(formatLeft(n.left))) .. ")",
+				.. " (" .. (n.reason == "missing" and (n.hidden and L["not by you yet"] or L["missing"]) or L["%s left"]:format(formatLeft(n.left))) .. ")",
 				1, 1, 1, true)
 		else
 			local r, g, b = Theme.RGBA("text")
@@ -821,6 +869,26 @@ local function buildButton()
 	end)
 	countText:ClearAllPoints()
 	countText:SetPoint("LEFT", gridButton, "RIGHT", 4, 0)
+
+	-- New slots can be dressed even while buffs are hidden (a /reload during a
+	-- match); if that's refused, once more when they are readable.
+	local function buildRealBuff()
+		local slots = {}
+		for _, key in ipairs(B.ASSIGNABLE) do
+			slots[#slots + 1] = { key = key, ids = key, kind = "time", size = 16, rightOf = targetText }
+		end
+		local realBuff = PK.GameAuras:Create(anchor, 3, slots)
+		M.realBuff = realBuff
+		log("realBuff", { ok = realBuff ~= nil, err = not realBuff and PK.GameAuras.failure or nil })
+		if realBuff then
+			realBuff:Watch(nil, nil)
+			M:UpdateButtonText()
+		end
+		return realBuff ~= nil
+	end
+	if not buildRealBuff() and not PK.GameAuras:IsOpen() then
+		PK.GameAuras:WhenOpen("blessingButton", buildRealBuff)
+	end
 end
 
 -- Casts in combat ---------------------------------------------------------------------------------
@@ -897,7 +965,7 @@ function M:OnBattlegroundCast(key, target, greater)
 	end
 	for _, other in ipairs(Roster.members) do
 		if (other.guid or other.name) == (m.guid or m.name) or (greater and other.class == m.class) then
-			Roster:NoteGiven(other, key, GetTime() + BLESSING_DURATION)
+			Roster:NoteGiven(other, key, GetTime() + blessingLength(key, greater))
 		end
 	end
 	if PK.Compat.InCombat() then
@@ -929,7 +997,7 @@ function M:OnBlessingCast(key, target, greater)
 	for _, other in ipairs(greater and Roster.members or { m }) do
 		if other == m or other.class == m.class then
 			other.buffs = other.buffs or {}
-			other.buffs[key] = GetTime() + BLESSING_DURATION
+			other.buffs[key] = GetTime() + blessingLength(key, greater)
 			other.assumed = other.assumed or {}
 			other.assumed[key] = true
 			self.assumed[#self.assumed + 1] = { guid = other.guid, name = other.name, key = key, at = GetTime() }
@@ -945,11 +1013,12 @@ function M:RefreshCombatText()
 	end
 	local eff = self:Effective()
 	local refreshSec = (PK.profile.blessing.refreshMinutes or 5) * 60
-	local needing, names = B.CountNeeding(eff, me(), self:Members(eff), GetTime(), refreshSec)
+	local members = self:Members(eff)
+	local needing, names = B.CountNeeding(eff, me(), members, GetTime(), refreshSec)
 	self.missingNames = names
 	self.needingCount = needing
 	self:UpdateButtonText()
-	countText:SetText(needing > 0 and Theme.Color("gold", (needing == 1 and L["%d needs it"] or L["%d need it"]):format(needing)) or "")
+	countText:SetText(countLabel(needing, anyHidden(members)))
 end
 
 -- After combat, the first scan checks every assumed Blessing against the
