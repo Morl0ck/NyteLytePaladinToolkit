@@ -142,6 +142,7 @@ assert(nc:GetMoverPosition("lyte:Echo") == 150, "back in Ret: where it was left"
 F:ResetPositions()
 assert(nc:GetMoverPosition("lyte:Echo") == nil, "reset puts it back")
 spec = "prot"
+ST:Render()
 
 -- If the game refuses something later, the old tracker comes back.
 c.SetAuraSlotEnabled = function() error("refused") end
