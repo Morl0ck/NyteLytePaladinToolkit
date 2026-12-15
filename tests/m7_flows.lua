@@ -57,7 +57,8 @@ for _, f in ipairs(containers) do
 end
 assert(e and glow and not ED.gameFailed and P.db.gameEcho.ok and P.db.gameEcho.glow, "Echo built: " .. tostring(P.db.gameEcho and P.db.gameEcho.err))
 assert(c and not ST.gameFailed and P.db.gameAuras.ok, "built: " .. tostring(P.db.gameAuras and P.db.gameAuras.err))
-assert(c.slots.seal.ids[21084] and e.slots.sun1.ids[1311703] and c.slots.VENGEANCE.ids[20050], "IDs")
+assert(c.slots.seal.ids[21084] and e.slots.sun1.ids[1311703] and c.slots.VENGEANCE.ids[20050]
+	and c.slots.INFUSION_OF_LIGHT.ids[437063], "IDs")
 local function from(slot)
 	local bar = slot.button.calls.SetApplicationBar
 	return bar and bar.minApplications or 0

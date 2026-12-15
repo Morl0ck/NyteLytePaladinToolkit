@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Infusion of Light is drawn by the game from your first fight on. Before,
+  the addon first had to see the buff once outside combat and showed its
+  estimate until then.
+
 ## 0.14.0
 
 - **Exact in combat:** your Seal, Echo, Vengeance, Infusion of Light and Holy

@@ -28,7 +28,8 @@ PK.GameAuras = GA
 local KNOWN = {
 	ECHO = { 1311701, 1311703, 1311704, 1311705 },
 	VENGEANCE = { 20050 },
-	INFUSION_OF_LIGHT = { 426065 },
+	-- The talent, then the buff as read in game (2026-12-15).
+	INFUSION_OF_LIGHT = { 426065, 437063 },
 	HOLY_SHIELD = { 20925 },
 	SEAL = {},
 }
@@ -37,7 +38,7 @@ local KNOWN = {
 local CHECKED = { ECHO = true, VENGEANCE = true }
 
 -- Spell ID ranges worth searching by name (Paladin spells and Forever's own).
-local RANGES = { { 19000, 33000 }, { 425000, 431000 }, { 1300000, 1335000 } }
+local RANGES = { { 19000, 33000 }, { 425000, 440000 }, { 1300000, 1335000 } }
 -- Spell name calls can be slow on this client: at most this many
 -- milliseconds (or IDs, without a clock) per frame.
 local MS_PER_STEP, IDS_PER_STEP = 2, 1500
