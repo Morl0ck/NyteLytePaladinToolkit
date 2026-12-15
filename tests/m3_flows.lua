@@ -193,6 +193,14 @@ if not MOCK_NO_AURAS then
 	local echoAfter = AS:GetEcho()
 	assert(echoAfter and echoAfter.stacks == echoBefore.stacks and math.abs(AS:Remaining(echoAfter) - leftBefore) < 1,
 		"being hit doesn't refill the Echo timer")
+	-- A swing can arrive as Holy damage at the same moment as the buff change
+	-- (seen 2026-12-15: 0.13.1 took five real Echoes back).
+	MOCK.advance(4)
+	hit("target", "WOUND", "", 2, 0)
+	MOCK.fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = {} })
+	local stamped = AS:GetEcho().expirationTime
+	MOCK.runTimers()
+	assert(AS:GetEcho().expirationTime == stamped and AS:Remaining(AS:GetEcho()) > 14, "an Echo with a Holy hit stays")
 	P.SpecProfile.GetSpec = realSpec
 	AS.swingSpeed = nil
 

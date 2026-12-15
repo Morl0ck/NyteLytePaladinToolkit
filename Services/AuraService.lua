@@ -108,6 +108,7 @@ function AS:Scan()
 		self.twist = nil
 		self.lastStoreAt = nil
 		self.provisional = nil
+		self.lastTargetHit = nil
 		self.ironCreed = nil
 	end
 	self.stanceSpellID = Compat.GetActiveStanceSpell()
@@ -390,7 +391,12 @@ local CONFIRM_WINDOW = 1.0
 
 -- Shows an Echo change from a buff update right away, and takes it back if
 -- no hit on your target confirms it.
+-- (Swings often arrive as Holy damage at the same moment as the buff change,
+-- sometimes just before it: seen 2026-12-15, five real Echoes undone.)
 local function provisional(now, store)
+	if AS.lastTargetHit and now - AS.lastTargetHit <= CAST_AURA_WINDOW then
+		return store()
+	end
 	local undo = { at = now, echo = AS.echo, lastStoreAt = AS.lastStoreAt, twist = AS.twist }
 	local note = store()
 	AS.provisional = undo
@@ -638,16 +644,17 @@ end
 
 function AS:OnTargetHit(physical, crit)
 	local now = GetTime()
+	self.lastTargetHit = now
+	-- any hit of yours confirms a buff change just counted for Echo
+	if self.provisional and now - self.provisional.at <= CONFIRM_WINDOW then
+		self.provisional = nil
+	end
 	self.hitStats.hits = self.hitStats.hits + 1
 	local changed = false
 	local result = ""
 	if physical and not self:HasUnsealedWrath() then
 		result = " (no Unsealed Wrath)"
 	elseif physical then
-		-- this hit confirms a buff change just counted for Echo
-		if self.provisional and now - self.provisional.at <= CONFIRM_WINDOW then
-			self.provisional = nil
-		end
 		local seal = self:GetSeal()
 		local tw = self.twist
 		if tw and now - tw.at < SWING_GRACE then

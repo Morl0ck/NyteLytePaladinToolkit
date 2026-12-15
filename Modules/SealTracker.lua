@@ -8,6 +8,10 @@ local _, PK = ...
 -- Ret: Twist of Light's Echo shows as a small icon after the bar, with the
 -- replaced Seal's icon and time left (predicted in combat, marked *). It only
 -- shows state; it never suggests when to twist.
+-- The Seal bar, Echo and the spec procs are drawn by the game on top of all
+-- that (UI/GameAuras.lua), exact in combat too. What's underneath is the
+-- guess: it shows if the game's version isn't available, and it still drives
+-- the last-seconds warning and the sounds.
 
 local AS = PK.AuraService
 local L = PK.L
@@ -17,6 +21,7 @@ local M = PK:RegisterModule("SealTracker", {})
 local BAR_WIDTH = 130
 local container, icon, bar, nameText, timeText, echoIcon, echoLabel, adviceIcon, adviceLabel
 local procIcons = {}
+local game, warnLayer -- the game-drawn version (nil until built)
 local PROC_SIZE = 24
 local current
 
@@ -192,7 +197,7 @@ function M:UpdateEcho()
 		return
 	end
 	local echo, source = PK.AuraService:GetEcho()
-	if settings().showEcho and echo then
+	if settings().showEcho and echo and not M.GameDraws("ECHO") then
 		echoIcon.icon:SetTexture(echo.icon or 134400)
 		showTimer(echoIcon, echo)
 		showStacks(echoIcon, echo, source, 3)
@@ -216,6 +221,9 @@ function M:UpdateProcs()
 	for i, key in ipairs(keys) do
 		local f = procIcons[i]
 		local aura, source = AS:GetProc(key)
+		if aura and M.GameDraws(key) then
+			aura = nil
+		end
 		if aura then
 			if not f then
 				f = Frames:AcquireIcon(container, PROC_SIZE)
@@ -239,6 +247,128 @@ function M:UpdateProcs()
 	for i = #keys + 1, #procIcons do
 		procIcons[i]:Hide()
 	end
+end
+
+-- Game-drawn version ---------------------------------------------------------------------
+
+-- Is this buff drawn by the game, so the guess can be hidden?
+function M.GameDraws(key)
+	return game ~= nil and PK.GameAuras:IsCertain(key)
+end
+
+local function buildGame()
+	local GA = PK.GameAuras
+	game = GA:Create(container, 12, {
+		{ key = "seal", ids = "SEAL", kind = "bar" },
+		{ key = "echo", ids = "ECHO", kind = "icon", size = PROC_SIZE, label = L["Echo"], frameAt = 2 },
+		{ key = "echoFull", ids = "ECHO", kind = "frame", size = PROC_SIZE, frameAt = 3 },
+		{ key = "VENGEANCE", ids = "VENGEANCE", kind = "icon", size = PROC_SIZE },
+		{ key = "vengeanceFull", ids = "VENGEANCE", kind = "frame", size = PROC_SIZE, frameAt = 5 },
+		{ key = "INFUSION_OF_LIGHT", ids = "INFUSION_OF_LIGHT", kind = "icon", size = PROC_SIZE, always = true },
+		{ key = "HOLY_SHIELD", ids = "HOLY_SHIELD", kind = "icon", size = PROC_SIZE },
+	})
+	if not game then
+		return
+	end
+	-- The last-seconds warning, above the game's bar (it can't be recolored).
+	warnLayer = CreateFrame("Frame", nil, container)
+	warnLayer:SetFrameLevel((container:GetFrameLevel() or 1) + 40)
+	warnLayer:SetAllPoints(icon)
+	local r, g, b = PK.Theme.RGBA("danger")
+	local tint = warnLayer:CreateTexture(nil, "OVERLAY")
+	tint:SetColorTexture(r, g, b, 0.45)
+	tint:SetAllPoints(bar)
+	warnLayer.tint = tint
+	local flash = warnLayer:CreateTexture(nil, "OVERLAY")
+	flash:SetColorTexture(r, g, b, 0.6)
+	flash:SetAllPoints()
+	local ag = flash.CreateAnimationGroup and flash:CreateAnimationGroup()
+	if ag then
+		ag:SetLooping("BOUNCE")
+		local a = ag:CreateAnimation("Alpha")
+		a:SetFromAlpha(1)
+		a:SetToAlpha(0)
+		a:SetDuration(0.35)
+		warnLayer:SetScript("OnShow", function()
+			ag:Play()
+		end)
+		warnLayer:SetScript("OnHide", function()
+			ag:Stop()
+		end)
+	end
+	warnLayer:Hide()
+end
+
+-- Puts everything where the settings and the spec want it.
+local function placeGame()
+	local s = settings()
+	local size = s.iconSize or 30
+	local seal = game.slots.seal
+	seal.button:SetSize(size + (s.showBar and (BAR_WIDTH + 4) or 0), size)
+	seal.host:SetSize(size, size)
+	seal.bar:SetSize(BAR_WIDTH, 14)
+	seal.bar:SetShown(s.showBar and true or false)
+	warnLayer.tint:SetShown(s.showBar and true or false)
+	game:Place("seal", true, icon)
+	local spec = PK.SpecProfile:GetSpec()
+	local echo = s.showEcho and true or false
+	game:Place("echo", echo, echoIcon)
+	game:Place("echoFull", echo, echoIcon)
+	local slotOf = {}
+	if s.showProcs ~= false then
+		for i, key in ipairs(AS.PROCS[spec] or {}) do
+			slotOf[key] = i
+		end
+	end
+	for _, key in ipairs({ "VENGEANCE", "INFUSION_OF_LIGHT", "HOLY_SHIELD" }) do
+		local x = (slotOf[key] or 0) * (PROC_SIZE + 8)
+		game:Place(key, slotOf[key] ~= nil, echoIcon, x)
+		if key == "VENGEANCE" then
+			game:Place("vengeanceFull", slotOf[key] ~= nil, echoIcon, x)
+		end
+	end
+end
+
+-- Builds it once and keeps it in step with the settings and the spec. Both
+-- wait until buffs are readable; until then the guesses show.
+function M:UpdateGame()
+	if not container or self.gameFailed then
+		return
+	end
+	local s = settings()
+	local look = table.concat({ s.iconSize or 30, tostring(s.showBar), tostring(s.showEcho), tostring(s.showProcs),
+		PK.SpecProfile:GetSpec() }, " ")
+	if look == self.gameLook then
+		return
+	end
+	PK.GameAuras:WhenOpen("SealTracker", function()
+		local ok, err = pcall(function()
+			if not game then
+				buildGame()
+			end
+			if not game then
+				error(PK.GameAuras.failure or "refused", 0)
+			end
+			placeGame()
+		end)
+		if ok then
+			M.gameLook = look
+		else
+			-- Back to the guesses for this session.
+			M.gameFailed = true
+			if game then
+				pcall(game.container.Hide, game.container)
+				game = nil
+			end
+			if warnLayer then
+				warnLayer:Hide()
+				warnLayer = nil
+			end
+		end
+		if PK.db then
+			PK.db.gameAuras = { t = time(), ok = ok, err = not ok and tostring(err):sub(1, 300) or nil, look = look }
+		end
+	end)
 end
 
 -- Holy Seal reminder icon (Light / Mana), refreshed with the timer.
@@ -308,6 +438,9 @@ function M:UpdateWarning(remaining)
 	local s = settings()
 	local warn = PK.Compat.InCombat() and (s.warnSeconds or 0) > 0 and remaining ~= nil
 		and remaining ~= math.huge and remaining <= s.warnSeconds
+	if warnLayer then
+		warnLayer:SetShown(warn and true or false) -- above the game's bar
+	end
 	if warn then
 		bar:SetStatusBarColor(PK.Theme.RGBA("danger"))
 		if icon.warnPulse and not icon.warnPulse:IsPlaying() then
@@ -358,6 +491,7 @@ function M:Render()
 		return
 	end
 	container:Show()
+	self:UpdateGame()
 
 	local seal, source = AS:GetSeal()
 	current = seal
@@ -370,7 +504,7 @@ function M:Render()
 	if seal then
 		icon.icon:SetTexture(seal.icon or 134400)
 		icon:SetState("ready")
-		nameText:SetText(seal.name .. (source == "predicted" and (" " .. PK.Theme.Color("dim", "*")) or ""))
+		nameText:SetText(seal.name .. ((source == "predicted" and not game) and (" " .. PK.Theme.Color("dim", "*")) or ""))
 		self:UpdateTimer()
 	else
 		local r = PK.SpellRegistry:Get(holy and (PK.SpellRegistry:IsKnown("SEAL_WISDOM") and "SEAL_WISDOM"

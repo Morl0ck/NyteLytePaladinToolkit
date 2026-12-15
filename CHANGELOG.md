@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
+- **Exact in combat:** your Seal, Echo, Vengeance, Infusion of Light and Holy
+  Shield are now drawn by the game itself, so their stacks and timers are the
+  real ones, even in the middle of a fight. No more `*` guesses. The old way
+  stays as a backup, for example after a `/reload` in a battleground.
+- The game draws the gold frames too: Echo gets a thin one at 2 stacks and a
+  thick one at 3, Vengeance a thick one at 5, Infusion while it's up. They
+  replace the rotating glow. A single stack shows no number.
+- Fixed: 0.13.1 could take away real Echo stacks when your swing counted as
+  Holy damage.
 - Color themes: pick one of ten in the new Themes tab of the Nyte window
   (`/nyte`). It applies to every Nyte addon after a `/reload`, and the
   Toolkit's chat lines follow it too. The default look is unchanged.

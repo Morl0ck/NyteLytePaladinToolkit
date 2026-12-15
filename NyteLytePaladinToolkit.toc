@@ -2,7 +2,7 @@
 ## Title: Nyte Lyte's Paladin Toolkit
 ## Notes: All-in-one Paladin toolkit for WoW: Forever (buffs, seals, cooldowns, blessings)
 ## Author: Nyte-fyre
-## Version: 0.14.0-test1
+## Version: 0.14.0
 ## X-License: MIT
 ## X-Website: https://github.com/Nyte-fyre/NyteLytePaladinToolkit
 ## X-Curse-Project-ID: 1710557
@@ -44,6 +44,7 @@ Core\SpecProfile.lua
 UI\Theme.lua
 UI\CopyWindow.lua
 UI\Frames.lua
+UI\GameAuras.lua
 UI\Settings.lua
 UI\BlessingGrid.lua
 Modules\Diagnostics.lua
@@ -52,4 +53,3 @@ Modules\SealTracker.lua
 Modules\CooldownHUD.lua
 Modules\TankKit.lua
 Modules\BlessingManager.lua
-Modules\NativeTest.lua

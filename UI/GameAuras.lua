@@ -1,0 +1,449 @@
+local _, PK = ...
+
+-- Buffs drawn by the game itself, exact even in combat.
+--
+-- Forever hides your buffs from addons in combat, but Blizzard's aura
+-- container (CustomAuraContainerTemplate, Blizzard_AuraContainer) shows them:
+-- the addon says which spell IDs to show and hands over a texture, a text, a
+-- swipe or a bar, and the game fills them in (confirmed 2026-12-15: real Echo
+-- and Vengeance stacks in combat). What it shows can't be read back, so
+-- sounds and warnings still go by AuraService.
+--
+--  * GA:IDs(key)       spell IDs for a buff. The container only matches IDs,
+--                      and a buff's ID can differ from the spellbook's (Seal
+--                      of Command), so IDs are also collected by name: once
+--                      per game build, and from every buff that can be read.
+--  * GA:Create(parent, level, slots)  a container with one slot per buff.
+--
+-- The game locks its buttons while buffs are hidden (combat, PvP matches):
+-- all changes go through GA:WhenOpen.
+
+local Compat = PK.Compat
+local AS = PK.AuraService
+local GA = {}
+PK.GameAuras = GA
+
+-- IDs known from the game. Echo: one per Seal (Fury, Command, Righteousness,
+-- Justice).
+local KNOWN = {
+	ECHO = { 1311701, 1311703, 1311704, 1311705 },
+	VENGEANCE = { 20050 },
+	INFUSION_OF_LIGHT = { 426065 },
+	HOLY_SHIELD = { 20925 },
+	SEAL = {},
+}
+-- Buffs whose IDs were checked in game: the guess is hidden for these even
+-- before one has been read. The others first have to be seen once.
+local CHECKED = { ECHO = true, VENGEANCE = true }
+
+-- Spell ID ranges worth searching by name (Paladin spells and Forever's own).
+local RANGES = { { 19000, 33000 }, { 425000, 431000 }, { 1300000, 1335000 } }
+local IDS_PER_STEP = 1500
+
+-- Changes while the game allows them --------------------------------------------------
+
+local waiting, order = {}, {}
+
+function GA:IsOpen()
+	return not Compat.InCombat() and not Compat.AurasAreSecret()
+end
+
+-- Runs fn now, or (latest per key) once buffs are readable again.
+function GA:WhenOpen(key, fn)
+	if self:IsOpen() then
+		fn()
+		return
+	end
+	if not waiting[key] then
+		order[#order + 1] = key
+	end
+	waiting[key] = fn
+end
+
+local function runWaiting()
+	if #order == 0 or not GA:IsOpen() then
+		return
+	end
+	local fns, keys = waiting, order
+	waiting, order = {}, {}
+	for _, key in ipairs(keys) do
+		PK.SafeCall(fns[key])
+	end
+end
+
+-- Spell IDs -----------------------------------------------------------------------------
+
+local ids -- [key] = { [id] = true }
+local watchers = {} -- fn(key) when a buff got a new ID
+
+local function store()
+	local db = PK.db
+	if not db then
+		return nil
+	end
+	local build = select(2, GetBuildInfo())
+	local saved = db.auraIds
+	if type(saved) ~= "table" or saved.locale ~= PK.LOCALE then
+		saved = { locale = PK.LOCALE, ids = {}, seen = {} }
+		db.auraIds = saved
+	end
+	if saved.build ~= build then
+		saved.build, saved.searched = build, nil -- IDs stay; search again
+	end
+	return saved
+end
+
+-- Names (lower case, in the client's language) -> key.
+local nameCache
+PK:On("PK_SPELLS_UPDATED", "GameAuras.names", function()
+	nameCache = nil
+end)
+local function wantedNames()
+	if nameCache then
+		return nameCache
+	end
+	local names = {}
+	local function add(name, key)
+		if type(name) == "string" and name ~= "" and not Compat.IsSecret(name) then
+			names[name:lower()] = key
+		end
+	end
+	for key, list in pairs(KNOWN) do
+		for _, id in ipairs(list) do
+			add(Compat.GetSpellName(id), key)
+		end
+	end
+	for _, entry in ipairs(PK.Spells.list) do
+		if entry.category == "seal" then
+			for _, id in ipairs(entry.ids or {}) do
+				add(Compat.GetSpellName(id), "SEAL")
+			end
+			local r = PK.SpellRegistry:Get(entry.key)
+			add(r and r.name, "SEAL")
+		end
+	end
+	nameCache = names
+	return names
+end
+
+local function load()
+	if ids then
+		return
+	end
+	ids = {}
+	local saved = store()
+	for key, list in pairs(KNOWN) do
+		ids[key] = {}
+		for _, id in ipairs(list) do
+			ids[key][id] = true
+		end
+		for id in pairs(saved and saved.ids[key] or {}) do
+			ids[key][id] = true
+		end
+	end
+end
+
+local function addId(key, id)
+	load()
+	if ids[key][id] then
+		return false
+	end
+	ids[key][id] = true
+	local saved = store()
+	if saved then
+		saved.ids[key] = saved.ids[key] or {}
+		saved.ids[key][id] = true
+	end
+	return true
+end
+
+local function notify(changed)
+	for key in pairs(changed) do
+		for _, fn in ipairs(watchers) do
+			fn(key)
+		end
+	end
+end
+
+function GA:IDs(key)
+	load()
+	local out = {}
+	for id in pairs(ids[key]) do
+		out[id] = true
+	end
+	if key == "SEAL" then
+		for id in pairs(AS.IdsForCategory("seal")) do
+			out[id] = true
+		end
+	end
+	return out
+end
+
+-- May our own guess be hidden for this buff? Only once its ID is certain.
+function GA:IsCertain(key)
+	local saved = store()
+	return CHECKED[key] == true or (saved ~= nil and saved.seen[key] == true)
+end
+
+-- Every buff that can be read teaches its exact ID.
+function GA:Learn()
+	if AS.frozen then
+		return
+	end
+	local names, changed = wantedNames(), {}
+	local saved = store()
+	for _, a in ipairs(AS.auras) do
+		local key = names[a.name:lower()]
+		if key and not a.predicted then
+			if addId(key, a.spellID) then
+				changed[key] = true
+			end
+			if saved and not saved.seen[key] then
+				saved.seen[key] = true
+				changed[key] = true
+			end
+		end
+	end
+	notify(changed)
+end
+
+-- Looks up every ID in RANGES by name, a few per frame. Once per game build.
+function GA:Search()
+	local saved = store()
+	if self.searching or not saved or saved.searched then
+		return
+	end
+	self.searching = true
+	local names, changed = wantedNames(), {}
+	local range, id = 1, RANGES[1][1]
+	local function chunk()
+		if Compat.InCombat() then
+			C_Timer.After(3, chunk)
+			return
+		end
+		for _ = 1, IDS_PER_STEP do
+			if id > RANGES[range][2] then
+				range = range + 1
+				if not RANGES[range] then
+					self.searching = nil
+					saved.searched = true
+					notify(changed)
+					return
+				end
+				id = RANGES[range][1]
+			end
+			local name = Compat.GetSpellName(id)
+			local key = type(name) == "string" and not Compat.IsSecret(name) and names[name:lower()]
+			if key and addId(key, id) then
+				changed[key] = true
+			end
+			id = id + 1
+		end
+		C_Timer.After(0, chunk)
+	end
+	chunk()
+end
+
+-- The display ------------------------------------------------------------------------------
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- Four lines around a frame. (Plain textures: the game's buttons don't run
+-- addon scripts, which the shared border helper relies on.)
+local function lines(frame, size, r, g, b, a)
+	local function line(p1, p2, horizontal)
+		local t = frame:CreateTexture(nil, "OVERLAY")
+		t:SetTexture(WHITE)
+		t:SetVertexColor(r, g, b, a or 1)
+		t:SetPoint(p1)
+		t:SetPoint(p2)
+		if horizontal then
+			t:SetHeight(size)
+		else
+			t:SetWidth(size)
+		end
+	end
+	line("TOPLEFT", "TOPRIGHT", true)
+	line("BOTTOMLEFT", "BOTTOMRIGHT", true)
+	line("TOPLEFT", "BOTTOMLEFT")
+	line("TOPRIGHT", "BOTTOMRIGHT")
+end
+
+local function addIcon(button, host)
+	local back = host:CreateTexture(nil, "BACKGROUND")
+	back:SetTexture(WHITE)
+	back:SetVertexColor(0, 0, 0, 1)
+	back:SetAllPoints()
+	local icon = host:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", 1, -1)
+	icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	button:SetIcon(icon)
+end
+
+-- A gold frame the game shows from `min` stacks on: an invisible stack bar
+-- with our lines on it. One per button, so each look gets its own slot.
+local function addStackFrame(button, min, size)
+	local f = CreateFrame("StatusBar", nil, button)
+	f:SetPoint("TOPLEFT", -size, size)
+	f:SetPoint("BOTTOMRIGHT", size, -size)
+	f:SetStatusBarTexture(WHITE)
+	f:SetStatusBarColor(0, 0, 0, 0)
+	local r, g, b = PK.Theme.RGBA("holy")
+	lines(f, size, r, g, b)
+	button:SetApplicationBar(f, { minApplications = min, maxApplications = min + 1 })
+end
+
+-- Kinds of slot: how the game's button is dressed.
+local DRESS = {}
+
+-- Icon with swipe, stack count and seconds. slot: size, label, frameAt
+-- (thin gold frame from that many stacks), always (gold frame whenever up).
+function DRESS.icon(button, slot)
+	button:SetSize(slot.size, slot.size)
+	addIcon(button, button)
+	local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+	cd:SetPoint("TOPLEFT", 1, -1)
+	cd:SetPoint("BOTTOMRIGHT", -1, 1)
+	cd:SetDrawEdge(false)
+	cd:SetReverse(true)
+	cd:SetHideCountdownNumbers(true)
+	button:SetDurationCooldown(cd)
+	local top = CreateFrame("Frame", nil, button)
+	top:SetAllPoints()
+	top:SetFrameLevel((button:GetFrameLevel() or 1) + 5)
+	local stacks = PK.Theme.Text(top, "", 16, "text", "OVERLAY", "OUTLINE")
+	stacks:SetPoint("CENTER", 0, 1)
+	button:SetApplicationCount(stacks)
+	local left = PK.Theme.Text(top, "", "small", "text", "OVERLAY", "OUTLINE")
+	left:SetPoint("TOP", button, "BOTTOM", 0, -2)
+	button:SetDurationText(left)
+	if slot.label then
+		local label = PK.Theme.Text(top, slot.label, "small", "gold", "OVERLAY")
+		label:SetPoint("BOTTOM", button, "TOP", 0, 3)
+	end
+	if slot.always then
+		local r, g, b = PK.Theme.RGBA("holy")
+		local edge = CreateFrame("Frame", nil, button)
+		edge:SetPoint("TOPLEFT", -3, 3)
+		edge:SetPoint("BOTTOMRIGHT", 3, -3)
+		lines(edge, 3, r, g, b)
+	elseif slot.frameAt then
+		addStackFrame(button, slot.frameAt, 2)
+	end
+end
+
+-- Only a thick gold frame, from slot.frameAt stacks (laid over an icon slot).
+function DRESS.frame(button, slot)
+	button:SetSize(slot.size, slot.size)
+	addStackFrame(button, slot.frameAt, 4)
+end
+
+-- Icon plus a draining bar with the seconds left. Covers what is under it.
+function DRESS.bar(button, slot)
+	local host = CreateFrame("Frame", nil, button)
+	host:SetPoint("LEFT")
+	addIcon(button, host)
+	local bar = CreateFrame("StatusBar", nil, button)
+	bar:SetPoint("LEFT", host, "RIGHT", 4, 0)
+	bar:SetStatusBarTexture(PK.NC:BarTexture())
+	bar:SetStatusBarColor(PK.Theme.RGBA("holy"))
+	local back = bar:CreateTexture(nil, "BACKGROUND")
+	back:SetTexture(WHITE)
+	back:SetVertexColor(0.08, 0.08, 0.1, 1)
+	back:SetAllPoints()
+	lines(bar, 1, 0, 0, 0)
+	local dir = Enum and Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime
+	button:SetDurationBar(bar, dir and { direction = dir } or {})
+	local text = PK.Theme.Text(bar, "", "small", "text", "OVERLAY")
+	text:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+	button:SetDurationText(text)
+	slot.host, slot.bar = host, bar
+end
+
+local Display = {}
+Display.__index = Display
+
+-- slots: list of { key = unique name, ids = GA key, kind = "icon" | "frame" |
+-- "bar", ... }. Returns a display, or nil if the game refused.
+function GA:Create(parent, level, slots)
+	local display = setmetatable({ slots = {}, parent = parent }, Display)
+	local failure
+	local ok, err = pcall(function()
+		local c = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+		display.container = c
+		c:SetPoint("TOPLEFT", parent, "TOPLEFT")
+		c:SetSize(1, 1)
+		c:SetFrameLevel((parent:GetFrameLevel() or 1) + level)
+		c:SetUnit("player")
+		for _, slot in ipairs(slots) do
+			display.slots[slot.key] = slot
+			c:AddAuraSlot(slot.key, "HELPFUL", {
+				candidateFilters = { includeSpellIDs = self:IDs(slot.ids) },
+				initializeFrame = function(button)
+					slot.button = button
+					local fine, why = pcall(function()
+						button:EnableMouse(false)
+						DRESS[slot.kind](button, slot)
+					end)
+					if not fine then
+						failure = slot.key .. ": " .. tostring(why)
+					end
+				end,
+			})
+			if not slot.button then
+				failure = failure or (slot.key .. ": not initialized")
+			end
+		end
+	end)
+	if not ok then
+		failure = tostring(err)
+	end
+	if failure then
+		self.failure = failure:sub(1, 300)
+		PK:Debug("GameAuras: %s", self.failure)
+		if display.container then
+			pcall(display.container.Hide, display.container)
+		end
+		return nil
+	end
+	watchers[#watchers + 1] = function(key)
+		display:UpdateIDs(key)
+	end
+	return display
+end
+
+function Display:UpdateIDs(key)
+	GA:WhenOpen("ids:" .. key .. tostring(self), function()
+		for name, slot in pairs(self.slots) do
+			if slot.ids == key then
+				self.container:SetAuraSlotCandidateFilters(name, { includeSpellIDs = GA:IDs(key) })
+			end
+		end
+	end)
+end
+
+-- Shows or hides a slot and puts it at x, y from `region`'s center-left.
+-- Call through GA:WhenOpen.
+function Display:Place(name, enabled, region, x, y)
+	local slot = self.slots[name]
+	if slot.enabled ~= enabled then
+		slot.enabled = enabled
+		self.container:SetAuraSlotEnabled(name, enabled)
+	end
+	if enabled then
+		slot.button:ClearAllPoints()
+		slot.button:SetPoint("LEFT", region, "LEFT", x or 0, y or 0)
+	end
+end
+
+PK:On("PK_AURAS_UPDATED", GA, function()
+	GA:Learn()
+	runWaiting()
+end)
+PK:RegisterEvent("PLAYER_REGEN_ENABLED", GA, runWaiting)
+PK:On("PK_READY", GA, function()
+	C_Timer.After(8, function()
+		GA:Search()
+	end)
+end)
