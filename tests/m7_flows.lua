@@ -137,6 +137,8 @@ spec = "prot"
 F:Refresh()
 assert(not m.enabled, "no box outside Ret")
 spec = "ret"
+F:Refresh() -- (as PK_SPEC_CHANGED does)
+assert(nc:GetMoverPosition("lyte:Echo") == 150, "back in Ret: where it was left")
 F:ResetPositions()
 assert(nc:GetMoverPosition("lyte:Echo") == nil, "reset puts it back")
 spec = "prot"
