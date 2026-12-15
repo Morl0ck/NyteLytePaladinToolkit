@@ -49,6 +49,7 @@ def main():
         for n in sorted(names):
             if n.endswith((".lua", ".xml", ".toc")) or n in ("LICENSE", "README.md", "CHANGELOG.md"):
                 files.append(os.path.relpath(os.path.join(dirpath, n), ROOT).replace("\\", "/"))
+    files += ["Media/" + n for n in sorted(os.listdir(os.path.join(ROOT, "Media"))) if n.endswith(".tga")]
     missing = [f for f in toc_files() if f not in files]
     if missing:
         sys.exit("TOC lists files that aren't packaged: " + ", ".join(missing))

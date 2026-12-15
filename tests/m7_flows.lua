@@ -52,10 +52,13 @@ MOCK.fire("PLAYER_REGEN_ENABLED")
 MOCK.runTimers()
 local c = containers[1]
 assert(c and not ST.gameFailed and P.db.gameAuras.ok, "built: " .. tostring(P.db.gameAuras and P.db.gameAuras.err))
-assert(c.slots.seal.ids[21084] and c.slots.echo.ids[1311703] and c.slots.VENGEANCE.ids[20050], "IDs")
-assert(c.slots.echo.button.calls.SetApplicationBar.minApplications == 2
-	and c.slots.echoFull.button.calls.SetApplicationBar.minApplications == 3
-	and c.slots.vengeanceFull.button.calls.SetApplicationBar.minApplications == 5, "gold frames at 2, 3 and 5")
+assert(c.slots.seal.ids[21084] and c.slots.echo1.ids[1311703] and c.slots.VENGEANCE.ids[20050], "IDs")
+local function from(slot)
+	local bar = slot.button.calls.SetApplicationBar
+	return bar and bar.minApplications or 0
+end
+assert(from(c.slots.echo1) == 0 and from(c.slots.echo2) == 2 and from(c.slots.echo3) == 3
+	and from(containers[2].slots.glow) == 3 and from(c.slots.vengeanceFull) == 5, "symbols at 1, 2, 3; glow at 3; frame at 5")
 assert(c.slots.VENGEANCE.on and not c.slots.INFUSION_OF_LIGHT.on and not c.slots.HOLY_SHIELD.on, "Ret's proc only")
 
 -- The guess is hidden for buffs whose ID is certain, kept for the others.
@@ -99,7 +102,7 @@ local s = P.Config:GetModuleSettings("SealTracker")
 local oldEcho = s.showEcho
 s.showEcho = false
 ST:Render()
-assert(not c.slots.echo.on and not c.slots.echoFull.on, "Echo option off")
+assert(not c.slots.echo1.on and not c.slots.echo3.on and not containers[2].slots.glow.on, "Echo option off")
 s.showEcho = oldEcho
 ST:Render()
 
@@ -108,5 +111,38 @@ c.SetAuraSlotEnabled = function() error("refused") end
 spec = "ret"
 ST:Render()
 assert(ST.gameFailed and not ST.GameDraws("ECHO") and P.db.gameAuras.ok == false, "falls back to the guesses")
+-- and then our own count lights the symbols.
+AS.echo = { name = "Echo", sealName = "Seal of Command", copies = { GetTime() + 9, GetTime() + 12 }, stacks = 2,
+	duration = 15, expirationTime = GetTime() + 12, predicted = true }
+ST:UpdateEcho()
+assert(ST.echoLit == 2, "two symbols lit from the guess")
+AS.echo = nil
+ST:UpdateEcho()
+assert(ST.echoLit == 0, "none without an Echo")
 P.SpecProfile.GetSpec, CreateFrame = realSpec, realCreate
 ST:Render()
+
+-- Between fights in a battleground the buffs stay hidden: nothing is forgotten
+-- or called missing (found 2026-12-15; "No Seal" in a BG).
+local BS = P.modules.BuffSentinel
+local function status(id)
+	for _, r in ipairs(BS:Evaluate()) do
+		if r.id == id then return r.status end
+	end
+end
+MOCK.auras[#MOCK.auras + 1] = { name = "Seal of Righteousness", spellId = 21084, duration = 30, expirationTime = GetTime() + 30 }
+AS:Scan()
+local seal = AS:GetSeal()
+assert(seal and not AS.frozen, "readable before the match")
+assert(status("blessing") == "missing", "outside: a missing Blessing is reported")
+MOCK.hideAuras, MOCK.instance = true, "pvp"
+AS:Scan()
+assert(AS.frozen and AS:GetSeal() == seal, "BG between fights: the Seal isn't forgotten")
+assert(status("blessing") == "idle", "BG: an unseen Blessing isn't called missing")
+MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "bg", 21084)
+assert(select(2, AS:GetSeal()) == "predicted", "BG between fights: your Seal cast counts")
+MOCK.hideAuras, MOCK.instance = nil, nil
+AS:Scan()
+assert(not AS.frozen and select(2, AS:GetSeal()) == "aura", "readable again afterwards")
+MOCK.auras[#MOCK.auras] = nil
+AS:Scan()

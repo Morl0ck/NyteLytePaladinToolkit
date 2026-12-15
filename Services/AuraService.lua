@@ -65,7 +65,8 @@ end
 function AS:Scan()
 	-- In combat Forever refuses aura reads outright ("Auras cannot be accessed
 	-- when secret"), so skip the call when the client says auras are secret.
-	if Compat.InCombat() and Compat.AurasAreSecret() then
+	-- In a PvP match that's the whole match, also between fights.
+	if Compat.AurasAreSecret() then
 		if not self.frozen then
 			self.frozen = true
 			PK:Debug("AuraService: frozen (auras secret)")
@@ -88,8 +89,9 @@ function AS:Scan()
 		end
 	end
 	local inCombat = Compat.InCombat()
-	-- In combat an empty or partly secret result means "can't see", not "no buffs".
-	if inCombat and (#auras == 0 or unreadable > 0) then
+	-- A refused read, or in combat an empty or partly secret result, means
+	-- "can't see", not "no buffs".
+	if err or (inCombat and (#auras == 0 or unreadable > 0)) then
 		if not self.frozen then
 			self.frozen = true
 			PK:Debug("AuraService: frozen (%d readable, %d unreadable)", #auras, unreadable)

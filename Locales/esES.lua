@@ -157,7 +157,6 @@ L["run /ptk probe out of combat (use /ptk probe combat for in-combat data)."] = 
 L["run the compatibility probe (\"/ptk probe combat\" to capture during combat)"] = "ejecutar la prueba de compatibilidad (\"/ptk probe combat\" para registrar en combate)"
 L["show the last probe results"] = "mostrar los últimos resultados de la prueba"
 L["type /reload to save it to disk (wait a second first so the addon-message test can arrive)."] = "escribe /reload para guardarlo (espera un segundo para que llegue la prueba de mensajes del addon)."
-L["Echo"] = "Eco"
 L["Mana"] = "Maná"
 L["No Seal"] = "Sin sello"
 L["Righteous Fury is not active."] = "Furia recta no está activa."

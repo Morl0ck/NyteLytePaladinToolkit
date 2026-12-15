@@ -64,12 +64,15 @@ function M:Evaluate()
 	local results = {}
 
 	local inCombat = PK.Compat.InCombat()
-	local function add(id, label, aura, fallbackIcon, long, combatOnly)
+	-- In a battleground your buffs stay hidden between fights too: one that
+	-- isn't in the old snapshot may well be there, so don't call it missing.
+	local blind = AS.frozen and (not inCombat or PK.Compat.InPvPMatch())
+	local function add(id, label, aura, fallbackIcon, long, combatOnly, needsBuffs)
 		local remaining = AS:Remaining(aura)
 		local status
 		if aura and remaining then
 			status = (long and remaining < threshold) and "expiring" or "ok"
-		elseif combatOnly and not inCombat then
+		elseif (combatOnly and not inCombat) or (needsBuffs and blind) then
 			status = "idle"
 		else
 			status = "missing"
@@ -132,7 +135,7 @@ function M:Evaluate()
 		end
 	end
 	if s.rfSpecs[spec] and PK.SpellRegistry:IsKnown("RIGHTEOUS_FURY") then
-		add("rf", spellName("RIGHTEOUS_FURY", "Righteous Fury"), AS:GetByKey("RIGHTEOUS_FURY"), registryIcon("RIGHTEOUS_FURY"), true, false)
+		add("rf", spellName("RIGHTEOUS_FURY", "Righteous Fury"), AS:GetByKey("RIGHTEOUS_FURY"), registryIcon("RIGHTEOUS_FURY"), true, false, true)
 	end
 	if s.checkBlessing and knowsAny("blessing") then
 		local _, myClass = UnitClass("player")
@@ -153,10 +156,10 @@ function M:Evaluate()
 					detail = L["%s is from another paladin, not you"]:format(aura.name or L["Blessing"]),
 				}
 			else
-				add("blessing", L["Blessing"], aura, fallback, true, false)
+				add("blessing", L["Blessing"], aura, fallback, true, false, true)
 			end
 		else
-			add("blessing", L["Blessing"], AS:GetBlessing(), registryIcon("BLESSING_MIGHT"), true, false)
+			add("blessing", L["Blessing"], AS:GetBlessing(), registryIcon("BLESSING_MIGHT"), true, false, true)
 		end
 	end
 	-- Oath of Light (Holy talent), in a group: red when none is active,

@@ -6,9 +6,14 @@
   Shield are now drawn by the game itself, so their stacks and timers are the
   real ones, even in the middle of a fight. No more `*` guesses. The old way
   stays as a backup, for example after a `/reload` in a battleground.
-- The game draws the gold frames too: Echo gets a thin one at 2 stacks and a
-  thick one at 3, Vengeance a thick one at 5, Infusion while it's up. They
-  replace the rotating glow. A single stack shows no number.
+- **New Echo look:** three Paladin symbols, a hammer, a shield and a sun,
+  light up with each Echo stack and glow together at three. Below them: the
+  Seal the Echo holds and the time left.
+- Vengeance gets a thick gold frame at 5 stacks and Infusion of Light while
+  it's up, instead of the rotating glow. A single stack shows no number.
+- Fixed: between fights in a battleground the addon could say "No Seal" and
+  show your Blessing as missing while you had both. The game hides your buffs
+  there the whole match; now the addon only warns about what it can know.
 - Fixed: 0.13.1 could take away real Echo stacks when your swing counted as
   Holy damage.
 - Color themes: pick one of ten in the new Themes tab of the Nyte window

@@ -38,7 +38,9 @@ local CHECKED = { ECHO = true, VENGEANCE = true }
 
 -- Spell ID ranges worth searching by name (Paladin spells and Forever's own).
 local RANGES = { { 19000, 33000 }, { 425000, 431000 }, { 1300000, 1335000 } }
-local IDS_PER_STEP = 1500
+-- Spell name calls can be slow on this client: at most this many
+-- milliseconds (or IDs, without a clock) per frame.
+local MS_PER_STEP, IDS_PER_STEP = 2, 1500
 
 -- Changes while the game allows them --------------------------------------------------
 
@@ -102,10 +104,12 @@ local function wantedNames()
 	if nameCache then
 		return nameCache
 	end
-	local names = {}
+	local names, complete = {}, true
 	local function add(name, key)
 		if type(name) == "string" and name ~= "" and not Compat.IsSecret(name) then
 			names[name:lower()] = key
+		else
+			complete = false -- spell data loads late: ask again next time
 		end
 	end
 	for key, list in pairs(KNOWN) do
@@ -119,10 +123,12 @@ local function wantedNames()
 				add(Compat.GetSpellName(id), "SEAL")
 			end
 			local r = PK.SpellRegistry:Get(entry.key)
-			add(r and r.name, "SEAL")
+			if r and r.name then
+				add(r.name, "SEAL")
+			end
 		end
 	end
-	nameCache = names
+	nameCache = complete and names or nil
 	return names
 end
 
@@ -221,7 +227,12 @@ function GA:Search()
 			C_Timer.After(3, chunk)
 			return
 		end
-		for _ = 1, IDS_PER_STEP do
+		local clock = _G.debugprofilestop
+		local started = clock and clock()
+		for n = 1, IDS_PER_STEP do
+			if started and n % 10 == 0 and clock() - started > MS_PER_STEP then
+				break
+			end
 			if id > RANGES[range][2] then
 				range = range + 1
 				if not RANGES[range] then
@@ -337,6 +348,34 @@ end
 function DRESS.frame(button, slot)
 	button:SetSize(slot.size, slot.size)
 	addStackFrame(button, slot.frameAt, 4)
+end
+
+-- One picture (slot.texture), from slot.frameAt stacks or, without it,
+-- whenever the buff is up.
+function DRESS.symbol(button, slot)
+	button:SetSize(slot.size, slot.height or slot.size)
+	local host = button
+	if slot.frameAt then
+		host = CreateFrame("StatusBar", nil, button)
+		host:SetAllPoints()
+		host:SetStatusBarTexture(WHITE)
+		host:SetStatusBarColor(0, 0, 0, 0)
+	end
+	local t = host:CreateTexture(nil, "ARTWORK")
+	t:SetTexture(slot.texture)
+	t:SetAllPoints()
+	if slot.frameAt then
+		button:SetApplicationBar(host, { minApplications = slot.frameAt, maxApplications = slot.frameAt + 1 })
+	end
+end
+
+-- A small icon with the seconds left next to it.
+function DRESS.time(button, slot)
+	button:SetSize(slot.size, slot.size)
+	addIcon(button, button)
+	local left = PK.Theme.Text(button, "", "small", "text", "OVERLAY", "OUTLINE")
+	left:SetPoint("LEFT", button, "RIGHT", 3, 0)
+	button:SetDurationText(left)
 end
 
 -- Icon plus a draining bar with the seconds left. Covers what is under it.

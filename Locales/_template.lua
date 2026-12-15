@@ -205,7 +205,6 @@ L["show the last probe results"] = "show the last probe results"
 L["type /reload to save it to disk (wait a second first so the addon-message test can arrive)."] = "type /reload to save it to disk (wait a second first so the addon-message test can arrive)."
 
 -- Modules/SealTracker.lua
-L["Echo"] = "Echo"
 L["Mana"] = "Mana"
 L["No Seal"] = "No Seal"
 
