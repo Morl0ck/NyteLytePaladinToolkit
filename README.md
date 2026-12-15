@@ -20,7 +20,8 @@ Protection or Retribution**, with every part switchable per spec.
   ready checks report everything in chat.
 - **Seal Tracker:** your active Seal with a draining time bar, which turns red
   in the last 5 seconds in combat. For
-  Retribution it also shows **Twist of Light's Echo**.
+  Retribution it also shows your **Echo** stacks as three suns that
+  light up (or the plain icon), in a frame you can move on its own.
 - **Cooldown HUD:** a row of your spec's cooldowns with swipes that work in
   combat. It ignores the global cooldown, and dispels only show while you're
   in a group. Edit it with `/ptk cd`.
