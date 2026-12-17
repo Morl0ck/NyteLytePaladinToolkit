@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - New setting: "Buff button: Greater Blessings on yourself when solo too"
   (off by default; each cast uses a Symbol of Kings).
@@ -11,7 +11,7 @@
   everyone's buffs there, so your own casts are all the addon can count.
 - Battlegrounds: a /reload no longer forgets who you blessed this match.
 - Blessings (normal and Greater) use their real length once it has been seen,
-  instead of always 60 minutes.
+  instead of always 60 minutes (Greater Kings lasts 2 hours, for example).
 - Infusion of Light is drawn by the game from your first fight on. Before,
   the addon first had to see the buff once outside combat and showed its
   estimate until then.

@@ -2,7 +2,7 @@
 ## Title: Nyte Lyte's Paladin Toolkit
 ## Notes: All-in-one Paladin toolkit for WoW: Forever (buffs, seals, cooldowns, blessings)
 ## Author: Nyte-fyre
-## Version: 0.14.0
+## Version: 0.15.0
 ## X-License: MIT
 ## X-Website: https://github.com/Nyte-fyre/NyteLytePaladinToolkit
 ## X-Curse-Project-ID: 1710557
