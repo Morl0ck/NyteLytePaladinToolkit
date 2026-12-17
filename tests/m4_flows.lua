@@ -251,6 +251,22 @@ if not MOCK_NO_AURAS then
 	assert(button:GetAttribute("spell") == "Greater Blessing of Might", "Greater Blessing in a group")
 	assert(BM.BlessingKeyFor(25782) == "BLESSING_MIGHT" and select(2, BM.BlessingKeyFor(25782)) == true,
 		"a Greater cast counts as the normal Blessing, class-wide")
+	-- Solo: only with "when solo too", and only while the main setting is on.
+	local realGroup, realRaid, bs = IsInGroup, IsInRaid, P.Config:GetModuleSettings("BlessingManager")
+	IsInGroup, IsInRaid = function() return false end, function() return false end
+	assert(bs.greaterSolo == false and not BM:UseGreater(), "solo: normal by default")
+	local realRefresh, realSolo, realOwn = bs.refreshLowest, bs.showWhenSolo, A[ME].classes.PALADIN
+	A[ME].classes.PALADIN = "BLESSING_MIGHT"
+	bs.greaterSolo, bs.refreshLowest, bs.showWhenSolo = true, true, true
+	P.Roster:Scan()
+	assert(button:GetAttribute("spell") == "Greater Blessing of Might" and button:GetAttribute("unit") == "player",
+		"solo: Greater on yourself: " .. tostring(button:GetAttribute("spell")))
+	bs.useGreater = false
+	assert(not BM:UseGreater(), "main setting off: normal")
+	bs.useGreater, bs.greaterSolo, bs.refreshLowest, bs.showWhenSolo = true, false, realRefresh, realSolo
+	A[ME].classes.PALADIN = realOwn
+	IsInGroup, IsInRaid = realGroup, realRaid
+	P.Roster:Scan()
 	BM:SetUseGreater(false)
 	assert(button:GetAttribute("spell") == "Blessing of Might", "toggle off")
 	table.remove(MOCK.book)

@@ -266,6 +266,7 @@ L["In a party or raid, the buff button casts the Greater version (one cast cover
 L["Greater: on"] = "Великие: вкл"
 L["Greater: off"] = "Великие: выкл"
 L["Buff button: Greater Blessings in a party or raid"] = "Кнопка: великие благословения в группе или рейде"
+L["Buff button: Greater Blessings on yourself when solo too"] = "Кнопка: великие благословения на себя и в одиночку"
 L["None"] = "Нет"
 L["Raid warning"] = "Объявление рейду"
 L["Alarm clock"] = "Будильник"

@@ -448,9 +448,10 @@ for greater, normal in pairs(B.GREATER) do
 end
 
 -- With "Greater Blessings in groups" on, in a party or raid the button casts
--- the Greater version (it covers the whole class) when you know it.
+-- the Greater version (it covers the whole class) when you know it. With
+-- "greaterSolo" as well, also on yourself outside a group.
 function M:UseGreater()
-	return settings().useGreater == true and inGroup()
+	return settings().useGreater == true and (settings().greaterSolo == true or inGroup())
 end
 
 local function blessingSpell(key)

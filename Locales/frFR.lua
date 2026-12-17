@@ -266,6 +266,7 @@ L["In a party or raid, the buff button casts the Greater version (one cast cover
 L["Greater: on"] = "Supérieures : oui"
 L["Greater: off"] = "Supérieures : non"
 L["Buff button: Greater Blessings in a party or raid"] = "Bouton : bénédictions supérieures en groupe ou en raid"
+L["Buff button: Greater Blessings on yourself when solo too"] = "Bouton : bénédictions supérieures sur vous-même en solo aussi"
 L["None"] = "Aucun"
 L["Raid warning"] = "Avertissement de raid"
 L["Alarm clock"] = "Réveil"

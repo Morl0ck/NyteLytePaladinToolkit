@@ -102,6 +102,14 @@ local OPTIONS = {
 	end, function(v)
 		PK.modules.BlessingManager:SetUseGreater(v)
 	end },
+	{ L["Buff button: Greater Blessings on yourself when solo too"], function()
+		return ms("BlessingManager").greaterSolo
+	end, function(v)
+		ms("BlessingManager").greaterSolo = v
+		if v and not ms("BlessingManager").useGreater then
+			PK.modules.BlessingManager:SetUseGreater(true) -- it needs both
+		end
+	end },
 	{ L["Buff button: move on to the next person in combat"], function()
 		return ms("BlessingManager").combatCycle
 	end, function(v)

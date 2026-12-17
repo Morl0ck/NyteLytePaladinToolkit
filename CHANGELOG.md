@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New setting: "Buff button: Greater Blessings on yourself when solo too"
+  (off by default; each cast uses a Symbol of Kings).
 - Battlegrounds: the buff button now shows the real Blessing on the next
   person, with its real time left, drawn by the game. Before, it said "not
   blessed yet" about people another Paladin had already blessed.
