@@ -305,3 +305,5 @@ L["Seal Tracker: Echo stacks (Ret)"] = "Monitor de selos: acúmulos de Eco (Retr
 L["Echo look"] = "Aparência do Eco"
 L["Glowing suns"] = "Sóis brilhantes"
 L["Icon with glow"] = "Ícone com brilho"
+L["(PallyPower)"] = "(PallyPower)"
+L["PallyPower users heard from: %s"] = "Usuários do PallyPower ouvidos: %s"

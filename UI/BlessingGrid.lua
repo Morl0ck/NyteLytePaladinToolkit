@@ -308,8 +308,9 @@ function Grid:Refresh()
 				withAddon = withAddon + 1
 			end
 			local name = m:NameOf(paladin)
+			local note = hasAddon and "" or (m:IsPallyPower(paladin) and L["(PallyPower)"] or L["(no addon)"])
 			row.name:SetText((row.editable and Theme.Color("light", name) or Theme.Color("dim", name))
-				.. (hasAddon and "" or Theme.Color("dim", " " .. L["(no addon)"])))
+				.. (note ~= "" and Theme.Color("dim", " " .. note) or ""))
 		else
 			row.name:SetText("")
 		end

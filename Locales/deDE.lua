@@ -305,3 +305,5 @@ L["Seal Tracker: Echo stacks (Ret)"] = "Siegel-Anzeige: Echo-Stapel (Vergeltung)
 L["Echo look"] = "Echo-Aussehen"
 L["Glowing suns"] = "Leuchtende Sonnen"
 L["Icon with glow"] = "Symbol mit Leuchten"
+L["(PallyPower)"] = "(PallyPower)"
+L["PallyPower users heard from: %s"] = "PallyPower-Nutzer gehört: %s"

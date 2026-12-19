@@ -10,7 +10,7 @@ local _, PK = ...
 -- Incoming messages fire PK_COMM_MESSAGE(text, senderShortName, senderRaw).
 
 local Compat = PK.Compat
-local Comm = { prefix = "NLPT", queue = {}, order = {}, inEncounter = false }
+local Comm = { prefix = "NLPT", queue = {}, order = {}, prefixes = {}, inEncounter = false }
 -- What happened on the wire, for /ptk sync and bug reports (copied into the
 -- saved data on logout).
 Comm.stats = { sent = 0, received = 0, echoes = 0, ignored = 0 }
@@ -46,7 +46,8 @@ function Comm:CanSend()
 end
 
 -- Queues a message. key: optional; a newer message with the same key replaces it.
-function Comm:Send(text, key)
+-- prefix: optional, another addon's channel (PallyPower's REQ).
+function Comm:Send(text, key, prefix)
 	if type(text) ~= "string" or #text > 250 or not self:Channel() then
 		return -- nothing to sync with when solo
 	end
@@ -55,6 +56,7 @@ function Comm:Send(text, key)
 		self.order[#self.order + 1] = key
 	end
 	self.queue[key] = text
+	self.prefixes[key] = prefix
 	self:StartTicker()
 end
 
@@ -75,17 +77,17 @@ function Comm:Flush()
 		self.stats.blocked = why
 		if not self:Channel() then
 			-- Not in a group: nothing to sync with; drop the queue.
-			self.queue, self.order = {}, {}
+			self.queue, self.order, self.prefixes = {}, {}, {}
 		end
 		return
 	end
 	self.stats.blocked = nil
 	local key = table.remove(self.order, 1)
-	local text = self.queue[key]
-	self.queue[key] = nil
+	local text, prefix = self.queue[key], self.prefixes[key] or self.prefix
+	self.queue[key], self.prefixes[key] = nil, nil
 	local send = Compat.Resolve("C_ChatInfo.SendAddonMessage")
 	if send and text then
-		local ok, result = pcall(send, self.prefix, text, self:Channel())
+		local ok, result = pcall(send, prefix, text, self:Channel())
 		local s = self.stats
 		s.sent = s.sent + 1
 		-- SendAddonMessage returns an Enum.SendAddonMessageResult (0 = success).

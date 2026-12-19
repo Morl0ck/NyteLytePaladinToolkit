@@ -319,7 +319,7 @@ def main():
                 failed += 0 if ok else 1
                 continue
             lua.execute(CHECKS)
-            for extra in ("m1_flows.lua", "m2_flows.lua", "m3_flows.lua", "m4_flows.lua", "m5_flows.lua", "m6_flows.lua", "m7_flows.lua",
+            for extra in ("m1_flows.lua", "m2_flows.lua", "m3_flows.lua", "m4_flows.lua", "m5_flows.lua", "m6_flows.lua", "m7_flows.lua", "m8_flows.lua",
                           "logic_spec.lua"):
                 lua.execute(read(os.path.join(ROOT, "tests", extra)))
             r = lua.globals().RESULT

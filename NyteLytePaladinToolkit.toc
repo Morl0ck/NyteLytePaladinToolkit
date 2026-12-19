@@ -30,6 +30,7 @@ Core\Sounds.lua
 Logic\Serializer.lua
 Logic\SpecDecision.lua
 Logic\Blessings.lua
+Logic\PallyPower.lua
 Data\Spells.lua
 Data\Presets.lua
 Core\Config.lua
@@ -37,6 +38,7 @@ Services\SpellRegistry.lua
 Services\AuraService.lua
 Services\Comm.lua
 Services\Roster.lua
+Services\PallyPowerListen.lua
 Services\Oath.lua
 Services\Vigil.lua
 Services\HolySeals.lua

@@ -305,3 +305,5 @@ L["Seal Tracker: Echo stacks (Ret)"] = "Suivi des sceaux : charges d'Écho (Vind
 L["Echo look"] = "Apparence de l'Écho"
 L["Glowing suns"] = "Soleils lumineux"
 L["Icon with glow"] = "Icône avec lueur"
+L["(PallyPower)"] = "(PallyPower)"
+L["PallyPower users heard from: %s"] = "Utilisateurs de PallyPower entendus : %s"

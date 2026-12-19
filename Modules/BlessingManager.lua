@@ -173,6 +173,10 @@ function M:KnownFor(id)
 	if peer then
 		return peer.blessings, peer.auras
 	end
+	local pp = PK.PallyPowerListen:Rows()[id]
+	if pp then
+		return pp.blessings, pp.auras
+	end
 	return nil, nil
 end
 
@@ -189,21 +193,37 @@ end
 
 -- Assignments with your own row filled in from a suggestion when you haven't
 -- set one yet, so the buff button works out of the box.
+-- Paladins running PallyPower instead of the Toolkit join in read-only
+-- (Services/PallyPowerListen.lua).
 function M:Effective()
 	local a = assignments()
-	if a[me()] then
+	local pp = PK.PallyPowerListen:Rows()
+	if a[me()] and next(pp) == nil then
 		return a
 	end
-	local blessings, auras = self:KnownSets()
 	local out = {}
 	for k, v in pairs(a) do
 		out[k] = v
 	end
-	out[me()] = B.Suggest({ { name = me(), blessings = blessings, auras = auras } }, { tanks = self:Tanks() })[me()]
+	for guid, row in pairs(pp) do
+		out[guid] = row
+	end
+	if not a[me()] then
+		local blessings, auras = self:KnownSets()
+		out[me()] = B.Suggest({ { name = me(), blessings = blessings, auras = auras } }, { tanks = self:Tanks() })[me()]
+	end
 	return out
 end
 
+-- Is this paladin's row coming from PallyPower (read-only)?
+function M:IsPallyPower(paladin)
+	return PK.PallyPowerListen:Rows()[paladin] ~= nil
+end
+
 function M:CanEdit(paladin)
+	if paladin ~= me() and self:IsPallyPower(paladin) then
+		return false -- listening only: their own addon owns the row
+	end
 	return paladin == me() or Roster:CanEditAnyRow(me())
 end
 
@@ -299,7 +319,7 @@ function M:ApplySuggestion()
 	local leader = Roster:CanEditAnyRow(me())
 	local changed = 0
 	for name, sug in pairs(suggestion) do
-		if name == me() or leader then
+		if name == me() or (leader and not self:IsPallyPower(name)) then
 			local cur = assignments()[name]
 			local row = { classes = sug.classes, overrides = sug.overrides, aura = sug.aura,
 				seq = (cur and tonumber(cur.seq) or 0) + 1, ts = time() }
@@ -1250,6 +1270,13 @@ function M:PrintSyncStatus()
 	if #group > 0 then
 		PK:Print(L["paladins in your group: %s"]:format(table.concat(group, ", ")))
 	end
+	local pps, pp = PK.PallyPowerListen.stats, {}
+	for id in pairs(PK.PallyPowerListen:Rows()) do
+		pp[#pp + 1] = self:NameOf(id)
+	end
+	table.sort(pp)
+	PK:Print(L["PallyPower users heard from: %s"]:format(#pp > 0 and table.concat(pp, ", ") or L["none yet"])
+		.. string.format(" (%d received, %d applied, %d requests)", pps.received, pps.applied, pps.requests))
 	if channel then
 		self:SendHello(true)
 		PK:Print(L["re-announced you to the group; run /ptk sync again in a few seconds."])

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Works alongside PallyPower:** paladins running PallyPower Forever, PP
+  Forever or Hand of Light now show up in the Blessing grid with their real
+  assignments, marked "(PallyPower)". Their rows are read-only here (change
+  them in their addon) and count for group coverage and the duplicate-Aura
+  check. The Toolkit only asks them for their state; it never changes their
+  assignments. `/ptk sync` lists who was heard.
+
 ## 0.15.0
 
 - New setting: "Buff button: Greater Blessings on yourself when solo too"
