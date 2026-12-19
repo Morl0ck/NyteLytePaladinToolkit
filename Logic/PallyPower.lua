@@ -1,6 +1,6 @@
 local _, PK = ...
 
--- Reads PallyPower's addon messages (prefix PLPWR), so paladins running
+-- Reads and writes PallyPower's addon messages (prefix PLPWR), so paladins running
 -- PallyPower Forever, PP Forever or Hand of Light show up in our grid.
 -- Pure Lua (no game calls), written from the message format alone; none of
 -- PallyPower's code is used. Format notes: private/pallypower-protocol.md.
@@ -15,6 +15,7 @@ local _, PK = ...
 --   NASSIGN entries = { { paladin, class, target, key }, ... }
 --   AASSIGN paladin, aura
 --   CLEAR   skipAuras
+--   FREEASSIGN yes                          "others may change my row"
 -- classes: { CLASS = key } for every class PallyPower sends, key false = none.
 -- Blessings and Auras we don't have (Sanctuary, Sacrifice, ...) read as none.
 
@@ -111,6 +112,10 @@ function PP.Parse(text)
 		end
 		return #entries > 0 and { type = "NASSIGN", entries = entries } or nil
 	end
+	local free = text:match("^FREEASSIGN (%u+)")
+	if free then
+		return { type = "FREEASSIGN", yes = free == "YES" }
+	end
 	if text:match("^CLEAR") then
 		return { type = "CLEAR", skipAuras = text:find("SKIP", 1, true) ~= nil }
 	end
@@ -124,4 +129,94 @@ function PP.CleanName(name)
 		return nil
 	end
 	return (PP.Unwire(name):match("^([^%-]+)") or name)
+end
+
+-- Writing ----------------------------------------------------------------------------------------
+
+local function indexOf(list, key)
+	for i, k in ipairs(list) do
+		if k == key then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Our key -> PallyPower's number (0 = none); nil for a Blessing it lacks.
+function PP.BlessingCode(key)
+	if key == nil or key == false then
+		return 0
+	end
+	return indexOf(PP.BLESSINGS, key)
+end
+
+function PP.AuraCode(key)
+	if key == nil then
+		return 0
+	end
+	return indexOf(PP.AURAS, key)
+end
+
+function PP.Wire(name)
+	return (name:gsub(" ", "_"))
+end
+
+-- known: { key = rank } ("nn" for keys not in it); talent points are sent as 0.
+local function rankPairs(known, list, count)
+	local out = {}
+	for i = 1, count do
+		local rank = list[i] and known[list[i]]
+		out[i] = rank and string.format("%x0", math.max(1, math.min(15, rank))) or "nn"
+	end
+	return table.concat(out)
+end
+
+local function classChars(classes)
+	local out = {}
+	for i, class in ipairs(PP.CLASSES) do
+		local code = classes and PP.BlessingCode(classes[class])
+		out[i] = (code and code > 0) and tostring(code) or "n"
+	end
+	return table.concat(out)
+end
+
+-- Your own row: Blessings known (6 slots), then one Blessing per class.
+function PP.EncodeSelf(known, classes)
+	return "SELF " .. rankPairs(known or {}, PP.BLESSINGS, 6) .. "@" .. classChars(classes)
+end
+
+-- Your own Auras (7 slots) and the Aura you're on.
+function PP.EncodeAuraSelf(known, aura)
+	return "ASELF " .. rankPairs(known or {}, PP.AURAS, 7) .. "@" .. (PP.AuraCode(aura) or 0)
+end
+
+-- One cell of someone's row. nil if PallyPower has no such Blessing.
+function PP.EncodeAssign(paladin, class, key)
+	local c, code = indexOf(PP.CLASSES, class), PP.BlessingCode(key)
+	return (c and code) and string.format("ASSIGN %s %d %d", paladin, c, code) or nil
+end
+
+function PP.EncodeAuraAssign(paladin, aura)
+	local code = PP.AuraCode(aura)
+	return code and string.format("AASSIGN %s %d", paladin, code) or nil
+end
+
+-- Per-player exceptions: list of { class, target, key } -> messages of up
+-- to 5 each. key nil clears one; Blessings PallyPower lacks are skipped.
+function PP.EncodeExceptions(paladin, list)
+	local out, parts = {}, {}
+	for _, e in ipairs(list) do
+		local c, code = indexOf(PP.CLASSES, e.class), PP.BlessingCode(e.key)
+		if c and code then
+			parts[#parts + 1] = string.format("%s %d %s %d", PP.Wire(paladin), c, PP.Wire(e.target), code)
+			if #parts == 5 then
+				out[#out + 1] = "NASSIGN " .. table.concat(parts, "@")
+				parts = {}
+			end
+		end
+	end
+	if #parts > 0 then
+		out[#out + 1] = "NASSIGN " .. table.concat(parts, "@")
+	end
+	return out
 end

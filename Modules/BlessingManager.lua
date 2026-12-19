@@ -173,7 +173,7 @@ function M:KnownFor(id)
 	if peer then
 		return peer.blessings, peer.auras
 	end
-	local pp = PK.PallyPowerListen:Rows()[id]
+	local pp = PK.PallyPowerLink:Rows()[id]
 	if pp then
 		return pp.blessings, pp.auras
 	end
@@ -194,10 +194,10 @@ end
 -- Assignments with your own row filled in from a suggestion when you haven't
 -- set one yet, so the buff button works out of the box.
 -- Paladins running PallyPower instead of the Toolkit join in read-only
--- (Services/PallyPowerListen.lua).
+-- (Services/PallyPowerLink.lua).
 function M:Effective()
 	local a = assignments()
-	local pp = PK.PallyPowerListen:Rows()
+	local pp = PK.PallyPowerLink:Rows()
 	if a[me()] and next(pp) == nil then
 		return a
 	end
@@ -217,18 +217,35 @@ end
 
 -- Is this paladin's row coming from PallyPower (read-only)?
 function M:IsPallyPower(paladin)
-	return PK.PallyPowerListen:Rows()[paladin] ~= nil
+	return PK.PallyPowerLink:Rows()[paladin] ~= nil
 end
 
 function M:CanEdit(paladin)
 	if paladin ~= me() and self:IsPallyPower(paladin) then
-		return false -- listening only: their own addon owns the row
+		return PK.PallyPowerLink:CanEdit(paladin) -- what their PallyPower accepts
 	end
 	return paladin == me() or Roster:CanEditAnyRow(me())
 end
 
+-- A change to a PallyPower user's row goes to their addon, not our table.
+local function editPallyPower(self, paladin, change)
+	if not self:CanEdit(paladin) then
+		PK:Print(L["only the group leader or an assistant can change a PallyPower user's Blessings, unless they allow it in PallyPower."])
+		return false
+	end
+	if not PK.PallyPowerLink:Edit(paladin, change) then
+		PK:Print(L["PallyPower has no way to send that."])
+		return false
+	end
+	PK:Fire("PK_BLESSINGS_CHANGED")
+	return true
+end
+
 -- Local edit of one cell (class = nil and aura given edits the Aura).
 function M:SetAssignment(paladin, class, blessingKey, auraKey)
+	if paladin ~= me() and self:IsPallyPower(paladin) then
+		return editPallyPower(self, paladin, class and { class = class, key = blessingKey } or { aura = true, key = auraKey })
+	end
 	if not self:CanEdit(paladin) then
 		PK:Print(L["in a raid, only the raid leader or an assistant can change another paladin's Blessings."])
 		return false
@@ -255,6 +272,9 @@ end
 -- Sets (or with key = nil clears) a per-player exception on a paladin's row.
 -- key: a blessing key, or B.NONE for "don't buff this player".
 function M:SetOverride(paladin, target, key)
+	if paladin ~= me() and self:IsPallyPower(paladin) then
+		return editPallyPower(self, paladin, { target = target, key = key })
+	end
 	if not self:CanEdit(paladin) then
 		PK:Print(L["in a raid, only the raid leader or an assistant can change another paladin's Blessings."])
 		return false
@@ -1270,13 +1290,13 @@ function M:PrintSyncStatus()
 	if #group > 0 then
 		PK:Print(L["paladins in your group: %s"]:format(table.concat(group, ", ")))
 	end
-	local pps, pp = PK.PallyPowerListen.stats, {}
-	for id in pairs(PK.PallyPowerListen:Rows()) do
+	local pps, pp = PK.PallyPowerLink.stats, {}
+	for id in pairs(PK.PallyPowerLink:Rows()) do
 		pp[#pp + 1] = self:NameOf(id)
 	end
 	table.sort(pp)
 	PK:Print(L["PallyPower users heard from: %s"]:format(#pp > 0 and table.concat(pp, ", ") or L["none yet"])
-		.. string.format(" (%d received, %d applied, %d requests)", pps.received, pps.applied, pps.requests))
+		.. string.format(" (%d received, %d applied, %d requests, %d edits sent)", pps.received, pps.applied, pps.requests, pps.edits))
 	if channel then
 		self:SendHello(true)
 		PK:Print(L["re-announced you to the group; run /ptk sync again in a few seconds."])

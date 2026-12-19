@@ -4,10 +4,15 @@
 
 - **Works alongside PallyPower:** paladins running PallyPower Forever, PP
   Forever or Hand of Light now show up in the Blessing grid with their real
-  assignments, marked "(PallyPower)". Their rows are read-only here (change
-  them in their addon) and count for group coverage and the duplicate-Aura
-  check. The Toolkit only asks them for their state; it never changes their
-  assignments. `/ptk sync` lists who was heard.
+  assignments, marked "(PallyPower)", and count for group coverage and the
+  duplicate-Aura check.
+- **PallyPower users see you too:** your Blessings, Aura and exceptions are
+  sent in PallyPower's format, so in their window you look like any other
+  PallyPower user.
+- **Change their assignments from our grid:** when you lead or assist, or
+  they turned on free-assign in PallyPower, editing their row sends the
+  change to their PallyPower. Only when you click; never on its own.
+  `/ptk sync` lists who was heard.
 
 ## 0.15.0
 

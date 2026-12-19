@@ -1,10 +1,17 @@
 local _, PK = ...
 
--- Listens to paladins running PallyPower (PallyPower Forever, PP Forever,
--- Hand of Light). Their rows show in our grid read-only and count for
--- coverage and duplicate Auras. The only thing we ever send on their channel
--- is REQ ("send me your state"), and only when a paladin in the group isn't
--- running the Toolkit and hasn't been heard on it yet.
+-- Talks with paladins running PallyPower (PallyPower Forever, PP Forever,
+-- Hand of Light), in PallyPower's own message format.
+--  * Listening: their rows show in our grid and count for coverage and
+--    duplicate Auras.
+--  * Talking: our own row goes out as SELF/ASELF/NASSIGN, so in their
+--    PallyPower we look like any other PallyPower user. Only while a paladin
+--    in the group isn't running the Toolkit, and only when it changed or
+--    someone asks (REQ).
+--  * Editing: changing their row in our grid sends ASSIGN/AASSIGN/NASSIGN,
+--    allowed when we lead or assist, or they turned on free-assign. Nothing
+--    is ever sent on its own for their rows; only when you click.
+-- Everything goes through Comm's queue: never in combat or boss fights.
 --
 -- Rows are kept by name (PallyPower knows nobody's GUID) and matched to the
 -- roster when asked for (PPL:Rows). A paladin who also runs the Toolkit is
@@ -12,8 +19,10 @@ local _, PK = ...
 
 local PP = PK.PallyPower
 local Compat = PK.Compat
-local PPL = { rows = {}, stats = { received = 0, applied = 0, ignored = 0, requests = 0 } }
-PK.PallyPowerListen = PPL
+local B = PK.Blessings
+local PPL = { rows = {}, sent = {}, myExceptions = {},
+	stats = { received = 0, applied = 0, ignored = 0, requests = 0, edits = 0 } }
+PK.PallyPowerLink = PPL
 
 local LOG_MAX = 40
 local REQ_EVERY = 30 -- seconds between requests
@@ -146,6 +155,16 @@ function PPL:Apply(sender, msg)
 			end
 			why = why or w
 		end
+	elseif msg.type == "FREEASSIGN" then
+		row, why = target(sender)
+		if row then
+			row.freeAssign = msg.yes
+		end
+	elseif msg.type == "REQ" then
+		PK:Debounce("PallyPowerAnswer", 1, function()
+			PPL:SendState(true)
+		end)
+		return "answered"
 	elseif msg.type == "CLEAR" then
 		local m = member(sender)
 		if m and PK.Roster:IsLeaderOrAssist(m.guid or m.name) then
@@ -207,8 +226,161 @@ function PPL:MaybeRequest()
 end
 
 function PPL:Reset()
-	self.rows = {}
+	self.rows, self.sent, self.myExceptions = {}, {}, {}
 	lastReq = -math.huge
+end
+
+-- Talking ----------------------------------------------------------------------------------------
+
+-- Is there a paladin in the group who isn't running the Toolkit?
+local function otherPaladin()
+	for _, m in ipairs(PK.Roster.paladins) do
+		if not runsToolkit(m) then
+			return true
+		end
+	end
+	return false
+end
+
+local function rankOf(r)
+	local n = 0
+	if type(r.ids) == "table" then
+		for _ in pairs(r.ids) do
+			n = n + 1
+		end
+	end
+	return math.max(n, 1)
+end
+
+-- What we know, with ranks: { key = rank } for Blessings and Auras.
+function PPL:KnownRanks()
+	local blessings, auras = {}, {}
+	for key, r in pairs(PK.SpellRegistry.byKey or {}) do
+		if r.known then
+			if r.category == "blessing" then
+				blessings[key] = math.max(blessings[key] or 0, rankOf(r))
+			elseif r.category == "greaterBlessing" and B.GREATER[key] then
+				blessings[B.GREATER[key]] = blessings[B.GREATER[key]] or 1
+			elseif r.category == "aura" then
+				auras[key] = rankOf(r)
+			end
+		end
+	end
+	return blessings, auras
+end
+
+local function send(key, text, force)
+	if not force and PPL.sent[key] == text then
+		return
+	end
+	PPL.sent[key] = text
+	PK.Comm:Send(text, key, PP.PREFIX)
+end
+
+-- Sends our own row in PallyPower's format. force: answer a REQ (send even
+-- if unchanged).
+function PPL:SendState(force)
+	local bm = manager()
+	if not bm or not PK.Comm:Channel() or not (force or otherPaladin()) then
+		return
+	end
+	local id = Compat.UnitGUID("player")
+	local row = id and bm:Effective()[id]
+	if not row then
+		return
+	end
+	local blessings, auras = self:KnownRanks()
+	send("PP:SELF", PP.EncodeSelf(blessings, row.classes), force)
+	send("PP:ASELF", PP.EncodeAuraSelf(auras, row.aura), force)
+	-- Exceptions: send new or changed ones, clear ones we dropped. "Don't
+	-- buff" has no PallyPower form, so it reads as no exception there.
+	local now, list = {}, {}
+	for guid, key in pairs(row.overrides or {}) do
+		local t = PK.Roster:Find(guid)
+		if t and t.name and t.class and key ~= B.NONE and PP.BlessingCode(key) then
+			now[t.name] = { class = t.class, key = key }
+		end
+	end
+	for name, e in pairs(now) do
+		local was = self.myExceptions[name]
+		if force or not was or was.key ~= e.key or was.class ~= e.class then
+			list[#list + 1] = { class = e.class, target = name, key = e.key }
+		end
+	end
+	for name, e in pairs(self.myExceptions) do
+		if not now[name] then
+			list[#list + 1] = { class = e.class, target = name }
+		end
+	end
+	self.myExceptions = now
+	table.sort(list, function(a, b)
+		return a.target < b.target
+	end)
+	for _, text in ipairs(PP.EncodeExceptions(PK.Comm.PlayerName() or "", list)) do
+		PK.Comm:Send(text, nil, PP.PREFIX)
+	end
+end
+
+-- Editing their rows -------------------------------------------------------------------------
+
+-- The PallyPower row (and the name it's kept under) for a group member's GUID.
+local function rowOf(guid)
+	for name, r in pairs(PPL.rows) do
+		local m = member(name)
+		if m and m.guid == guid then
+			return name, r
+		end
+	end
+	return nil
+end
+
+-- May we change this PallyPower user's row? Their addon only accepts it from
+-- the leader or an assistant, or when they turned on free-assign.
+function PPL:CanEdit(guid)
+	if PK.Roster:IsLeaderOrAssist(Compat.UnitGUID("player")) then
+		return true
+	end
+	local _, r = rowOf(guid)
+	return r ~= nil and r.freeAssign == true
+end
+
+-- change: { class = CLASS, key = blessing } | { aura = true, key = aura }
+--       | { target = guid, key = blessing or nil }
+-- Returns false if PallyPower has no way to say it.
+function PPL:Edit(guid, change)
+	local name, r = rowOf(guid)
+	if not r then
+		return false
+	end
+	local text
+	if change.target then
+		local t = PK.Roster:Find(change.target)
+		if not (t and t.name and t.class) then
+			return false
+		end
+		local key = change.key ~= B.NONE and change.key or nil
+		text = PP.EncodeExceptions(name, { { class = t.class, target = t.name, key = key } })[1]
+		if text then
+			r.overrides[t.name] = key
+		end
+	elseif change.aura then
+		text = PP.EncodeAuraAssign(name, change.key)
+		if text then
+			r.aura = change.key
+		end
+	else
+		text = PP.EncodeAssign(name, change.class, change.key)
+		if text then
+			r.classes[change.class] = change.key
+		end
+	end
+	if not text then
+		return false
+	end
+	self.stats.edits = self.stats.edits + 1
+	PK.Comm:Send(text, nil, PP.PREFIX)
+	log(PK.Comm.PlayerName() or "you", "out", text, "sent")
+	return true
 end
 
 PK:On("PK_READY", PPL, function()
@@ -257,5 +429,14 @@ PK:On("PK_ROSTER_UPDATED", PPL, function()
 	-- Give Toolkit users a moment to say hello first.
 	PK:Debounce("PallyPowerReq", 5, function()
 		PPL:MaybeRequest()
+		PPL:SendState()
 	end)
 end)
+
+local function stateChanged()
+	PK:Debounce("PallyPowerState", 2, function()
+		PPL:SendState()
+	end)
+end
+PK:On("PK_BLESSINGS_CHANGED", PPL, stateChanged)
+PK:On("PK_SPELLS_UPDATED", PPL, stateChanged)

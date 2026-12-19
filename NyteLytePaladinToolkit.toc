@@ -38,7 +38,7 @@ Services\SpellRegistry.lua
 Services\AuraService.lua
 Services\Comm.lua
 Services\Roster.lua
-Services\PallyPowerListen.lua
+Services\PallyPowerLink.lua
 Services\Oath.lua
 Services\Vigil.lua
 Services\HolySeals.lua
