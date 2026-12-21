@@ -110,6 +110,11 @@ local OPTIONS = {
 			PK.modules.BlessingManager:SetUseGreater(true) -- it needs both
 		end
 	end },
+	{ L["Warn when another paladin gives a class the same Blessing as you"], function()
+		return ms("BlessingManager").warnOverlap ~= false
+	end, function(v)
+		ms("BlessingManager").warnOverlap = v
+	end },
 	{ L["Buff button: move on to the next person in combat"], function()
 		return ms("BlessingManager").combatCycle
 	end, function(v)

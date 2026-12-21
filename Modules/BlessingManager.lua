@@ -301,6 +301,82 @@ function M:SetOverride(paladin, target, key)
 end
 
 -- Whole-group coverage from every paladin's assignments (out of combat data).
+-- Overlaps ---------------------------------------------------------------------------------
+
+-- Every class two paladins give the same Blessing (B.Overlaps).
+function M:Overlaps()
+	return B.Overlaps(self:Effective(), self:Paladins())
+end
+
+function M:QueueOverlapCheck()
+	PK:Debounce("BlessingOverlap", 3, function()
+		M:CheckOverlaps()
+	end)
+end
+
+-- Warns once (chat + middle of the screen) when your row gives a class in
+-- the group the same Blessing as another paladin's. Again only if it changes.
+function M:CheckOverlaps()
+	if not inGroup() or PK.Compat.InCombat() or settings().warnOverlap == false then
+		if not inGroup() then
+			self.overlapSeen = nil
+		end
+		return
+	end
+	local present = {}
+	for _, m in ipairs(Roster.members) do
+		if m.class then
+			present[m.class] = true
+		end
+	end
+	-- { [other paladin .. key] = { other, key, classes } }
+	local groups, order = {}, {}
+	for _, o in ipairs(self:Overlaps()) do
+		local mine = false
+		for _, id in ipairs(o.ids) do
+			mine = mine or id == me()
+		end
+		if mine and present[o.class] then
+			for _, id in ipairs(o.ids) do
+				if id ~= me() then
+					local k = id .. "|" .. o.key
+					if not groups[k] then
+						groups[k] = { other = id, key = o.key, classes = {} }
+						order[#order + 1] = k
+					end
+					table.insert(groups[k].classes, className(o.class))
+				end
+			end
+		end
+	end
+	table.sort(order)
+	local lines = {}
+	for _, k in ipairs(order) do
+		local g = groups[k]
+		lines[#lines + 1] = L["you and %s both give %s to: %s."]:format(self:NameOf(g.other), localName(g.key),
+			table.concat(g.classes, ", "))
+	end
+	local seen = table.concat(lines, "\n")
+	if seen == (self.overlapSeen or "") then
+		return
+	end
+	self.overlapSeen = seen
+	if seen == "" then
+		return
+	end
+	log("overlap", { text = seen:sub(1, 200) })
+	for _, line in ipairs(lines) do
+		PK:Print(Theme.Color("alarm", L["Blessing overlap:"]) .. " " .. line)
+	end
+	PK:Print(L["Change yours in /ptk bless (red edges show the overlap)."])
+	local notice = PK.Compat.Resolve("RaidNotice_AddMessage")
+	local frame = _G.RaidWarningFrame
+	if notice and frame then
+		pcall(notice, frame, L["Blessing overlap with %s - see chat"]:format(self:NameOf(groups[order[1]].other)),
+			{ r = 1, g = 0.5, b = 0.2 })
+	end
+end
+
 function M:Coverage()
 	local members = {}
 	for _, m in ipairs(Roster.members) do
@@ -1098,6 +1174,7 @@ function M:OnEnable()
 	end
 	local function update()
 		M:UpdateButton()
+		M:QueueOverlapCheck()
 	end
 	PK:On("PK_ROSTER_UPDATED", self, function()
 		-- Once per match: what the game lets us read (checked from disk).

@@ -138,6 +138,7 @@ Presets.moduleSettings = {
 		combatCycle = true, -- in combat, each press moves on to the next person in the pre-pull queue
 		useGreater = false, -- in a party/raid, cast Greater Blessings (when known)
 		greaterSolo = false, -- with useGreater: also on yourself when not in a group
+		warnOverlap = true, -- warn when you give a class the same Blessing as another paladin
 		prepullMinutes = 10, -- ready check / "/ptk buffs": warn about Blessings ending this soon
 		buttonSize = 40,
 	},

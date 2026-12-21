@@ -90,6 +90,29 @@ assert(P.db.ppLog[#P.db.ppLog].result == "applied", "logged")
 hear("NASSIGN Holy_Moly 1 Big_Tank 2")
 assert(BM:Effective()[HM].overrides["Player-1-BIGTANK"] == "BLESSING_MIGHT", "exception")
 assert(B.AssignedFor(BM:Effective(), HM, "WARRIOR", "Player-1-BIGTANK") == "BLESSING_MIGHT", "exception wins")
+-- Overlap: they give Warriors Kings; so do we -> one warning, then quiet.
+assert(#B.Overlaps({ a = { classes = { WARRIOR = "BLESSING_KINGS", MAGE = "BLESSING_MIGHT" } },
+	b = { classes = { WARRIOR = "BLESSING_KINGS", MAGE = "BLESSING_WISDOM" } } }, { "a", "b" }) == 1, "B.Overlaps")
+local function warnings()
+	local n = 0
+	for _, line in ipairs(MOCK.printed) do
+		if line:find("Blessing overlap", 1, true) then n = n + 1 end
+	end
+	return n
+end
+MOCK.printed = {}
+BM.overlapSeen = nil
+assert(BM:SetAssignment("Player-1-TESTER", "WARRIOR", "BLESSING_KINGS"))
+for _ = 1, 3 do MOCK.runTimers() end
+assert(warnings() == 1, "warned about the overlap: " .. table.concat(MOCK.printed, " | "))
+local warned = MOCK.printed[1]
+assert(warned:find("Holy Moly", 1, true) and warned:find("Warrior", 1, true), warned)
+P.Roster:Scan()
+for _ = 1, 3 do MOCK.runTimers() end
+assert(warnings() == 1, "only once while nothing changes")
+assert(BM:SetAssignment("Player-1-TESTER", "WARRIOR", "BLESSING_MIGHT"))
+for _ = 1, 3 do MOCK.runTimers() end
+assert(warnings() == 1 and BM.overlapSeen == "", "fixed: quiet again")
 -- Someone who isn't leader can't change another paladin's row.
 hear("ASSIGN Holy Moly 7 3", "Frosty")
 assert(BM:Effective()[HM].classes.MAGE == "BLESSING_MIGHT", "not allowed from a non-leader")

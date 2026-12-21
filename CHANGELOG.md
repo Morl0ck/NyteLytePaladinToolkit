@@ -13,6 +13,11 @@
   they turned on free-assign in PallyPower, editing their row sends the
   change to their PallyPower. Only when you click; never on its own.
   `/ptk sync` lists who was heard.
+- **Overlap warning:** when another paladin (Toolkit or PallyPower) gives a
+  class in your group the same Blessing as you, you get one warning in chat
+  and in the middle of the screen, and the overlapping cells get red edges in
+  `/ptk bless`. Only one of the two Blessings counts. Can be turned off in
+  the settings.
 
 ## 0.15.0
 

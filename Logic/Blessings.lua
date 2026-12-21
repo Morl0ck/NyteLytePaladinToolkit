@@ -164,6 +164,33 @@ function B.Suggest(paladins, opts)
 	return out
 end
 
+-- Two paladins giving the same class the same Blessing: only one of them
+-- counts (they replace each other). Returns { { class, key, ids = {...} } }
+-- in class order, ids in the order of `paladins`.
+function B.Overlaps(assignments, paladins)
+	local out = {}
+	for _, class in ipairs(B.CLASSES) do
+		local byKey, order = {}, {}
+		for _, id in ipairs(paladins) do
+			local row = assignments[id]
+			local key = row and row.classes and row.classes[class]
+			if key and key ~= B.NONE then
+				if not byKey[key] then
+					byKey[key] = {}
+					order[#order + 1] = key
+				end
+				table.insert(byKey[key], id)
+			end
+		end
+		for _, key in ipairs(order) do
+			if #byKey[key] > 1 then
+				out[#out + 1] = { class = class, key = key, ids = byKey[key] }
+			end
+		end
+	end
+	return out
+end
+
 -- Conflict resolution --------------------------------------------------------------------------
 
 -- Applies a row update for `paladin`. meta = { sender, senderIsLeader }.

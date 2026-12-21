@@ -163,7 +163,8 @@ local function makeCell(parent, row, class)
 		end
 		if self.isConflict then
 			local r, g, b = Theme.RGBA("danger")
-			GameTooltip:AddLine(L["Another paladin is assigned this Aura too."], r, g, b, true)
+			GameTooltip:AddLine(self.class and L["Another paladin gives this class the same Blessing: only one counts."]
+				or L["Another paladin is assigned this Aura too."], r, g, b, true)
 		end
 		if self.row.editable then
 			GameTooltip:AddLine(self.class and L["Click: next, Ctrl-click: previous, Shift-click: clear, right-click: player exceptions."]
@@ -296,6 +297,14 @@ function Grid:Refresh()
 	local paladins = m:Paladins()
 	local myId = paladins[1] -- Paladins() always lists you first
 	local withAddon = 0
+	-- [paladin][class] = true where another paladin gives that class the same Blessing.
+	local overlap = {}
+	for _, o in ipairs(B.Overlaps(eff, paladins)) do
+		for _, id in ipairs(o.ids) do
+			overlap[id] = overlap[id] or {}
+			overlap[id][o.class] = true
+		end
+	end
 	for r = 1, MAX_ROWS do
 		local row = rows[r]
 		local paladin = paladins[r]
@@ -338,7 +347,9 @@ function Grid:Refresh()
 			end
 			cell.mark:SetShown(#cell.exceptions > 0)
 			-- Aura column: the same Aura on two rows is wasted (they don't stack).
-			cell.isConflict = false
+			-- Class columns: the same Blessing from two paladins only counts once.
+			cell.isConflict = cell.class ~= nil and key ~= nil and paladin ~= nil
+				and overlap[paladin] ~= nil and overlap[paladin][cell.class] == true
 			if not cell.class and key then
 				for _, other in ipairs(paladins) do
 					if other ~= paladin and eff[other] and eff[other].aura == key then
