@@ -20,6 +20,8 @@
   the settings.
 - Fixed: on non-English clients, Blessings from other paladins were reported
   as missing.
+- Fixed: in a busy raid the group scan could be put off again and again, so
+  the buff button showed old targets.
 
 ## 0.15.0
 

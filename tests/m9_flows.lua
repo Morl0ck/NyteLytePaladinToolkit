@@ -51,3 +51,29 @@ if C_UnitAuras then
 	Roster:Scan()
 	settle()
 end
+
+-- R2: a buff change every 0.1 s must not put the scan off forever.
+do
+	group({ HOLY })
+	PPL:Reset() -- nobody asked yet
+	local after, getTime, scan = C_Timer.After, GetTime, Roster.Scan
+	local clock, scans, due = getTime(), 0, {}
+	GetTime = function() return clock end
+	C_Timer.After = function(delay, fn) due[#due + 1] = { at = clock + delay, fn = fn } end
+	Roster.Scan = function(self) scans = scans + 1 return scan(self) end
+	for _ = 1, 100 do
+		clock = clock + 0.1
+		MOCK.fire("UNIT_AURA", "party1")
+		local list = due
+		due = {}
+		for _, t in ipairs(list) do
+			if t.at <= clock then t.fn() else due[#due + 1] = t end
+		end
+	end
+	local asked = P.Comm.queue["PP:REQ"] ~= nil
+	C_Timer.After, GetTime, Roster.Scan = after, getTime, scan
+	for _, t in ipairs(due) do t.fn() end
+	assert(scans >= 10 and scans <= 25, "R2: scans in 10 busy seconds: " .. scans)
+	assert(asked, "R2: PallyPower users are still asked for their state")
+	settle()
+end

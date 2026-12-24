@@ -205,6 +205,20 @@ function PK:Debounce(key, delay, fn)
 	end)
 end
 
+-- Runs fn `delay` seconds after the first call with this key; calls until then
+-- are dropped. For events that may never pause (Debounce would wait forever).
+local throttled = {}
+function PK:Throttle(key, delay, fn)
+	if throttled[key] then
+		return
+	end
+	throttled[key] = true
+	C_Timer.After(delay, function()
+		throttled[key] = nil
+		PK.SafeCall(fn)
+	end)
+end
+
 -- Modules --------------------------------------------------------------------
 -- PK:RegisterModule(name, { OnEnable, OnDisable, OnSpecChanged, defaults,
 -- alwaysOn }). M0 only enables alwaysOn modules; the per-spec matrix

@@ -237,7 +237,7 @@ function Roster:InRange(spellName, unit)
 end
 
 local function queueScan()
-	PK:Debounce("Roster", 0.5, function()
+	PK:Throttle("Roster", 0.5, function()
 		Roster:Scan()
 	end)
 end

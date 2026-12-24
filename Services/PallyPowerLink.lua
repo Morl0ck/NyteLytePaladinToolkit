@@ -427,7 +427,7 @@ PK:On("PK_ROSTER_UPDATED", PPL, function()
 		return
 	end
 	-- Give Toolkit users a moment to say hello first.
-	PK:Debounce("PallyPowerReq", 5, function()
+	PK:Throttle("PallyPowerReq", 5, function()
 		PPL:MaybeRequest()
 		PPL:SendState()
 	end)
