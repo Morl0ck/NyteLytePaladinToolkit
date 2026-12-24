@@ -33,7 +33,7 @@ local SUNS_GLOW_W, SUNS_GLOW_H, ICON_GLOW = 124, 106, 74
 local TIME_X, TIME_Y = 36, -23
 -- The crest's pictures share one canvas, with room for the light around it.
 local CREST, CREST_GLOW, CREST_W, CREST_H = 128, 170, 100, 84
-local CREST_TIME_X, CREST_TIME_Y = 66, -38
+local CREST_TIME_X, CREST_TIME_Y = 84, -38
 local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon

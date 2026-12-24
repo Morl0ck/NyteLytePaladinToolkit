@@ -29,11 +29,12 @@ def p(x, y):
 
 
 flipped = False             # draws upside down, but still lit from above
+drop = 0                    # and this much lower
 
 
 def mask(*polys):
     if flipped:
-        polys = [[(x, .06 - y) for x, y in pts] for pts in polys]
+        polys = [[(x, .06 - drop - y) for x, y in pts] for pts in polys]
     m = Image.new("L", (N, N), 0)
     d = ImageDraw.Draw(m)
     for pts in polys:
@@ -129,14 +130,14 @@ def box(x0, y0, x1, y1, c=0.0):
 
 def shaft(trim):
     out = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    end = -.40 if flipped else -.66                          # upside down, only the pommel shows above the shield
-    out.alpha_composite(relief(mask(box(-.05, end, .05, .30, .015)), **trim))
-    for y in (-.32,) if flipped else (-.50, -.36, -.22):
+    out.alpha_composite(relief(mask(box(-.05, -.66, .05, .30, .015)), **trim))
+    for y in (-.54, -.26, -.14) if flipped else (-.50, -.36, -.22):
         out.alpha_composite(relief(mask(box(-.066, y, .066, y + .035, .012)), **trim))         # grip
-    out.alpha_composite(relief(mask([(0, end - .14), (.085, end - .04), (0, end + .06), (-.085, end - .04)]), **trim))
-    if flipped:                                                            # hides the arms of the shield's cross
-        out.alpha_composite(relief(mask(box(-.125, -.235, .125, -.105, .04)), **trim))
-        out.alpha_composite(relief(mask([(0, -.12), (.05, -.17), (0, -.22), (-.05, -.17)]), **STEEL))
+    out.alpha_composite(relief(mask([(0, -.80), (.085, -.70), (0, -.60), (-.085, -.70)]), **trim))
+    if flipped:                                              # a collar hides the arms of the shield's cross
+        c = .06 - drop - .23
+        out.alpha_composite(relief(mask(box(-.125, c - .065, .125, c + .065, .04)), **trim))
+        out.alpha_composite(relief(mask([(0, c + .05), (.05, c), (0, c - .05), (-.05, c)]), **STEEL))
     return out
 
 
@@ -216,12 +217,12 @@ def draw():
                    edge=(30, 30, 30))
     parts["Field"] = field
     parts["Wings"] = lit(wings(IVORY))
-    global flipped
+    global flipped, drop
     for name, weapon, flip in (("Hammer", hammer, False), ("HammerDown", hammer, True), ("Axe", axe, False), ("AxeDown", axe, True),
                                ("Sword", sword, True), ("SwordDown", sword, False)):
-        flipped = flip
+        flipped, drop = flip, .24 if name.endswith("Down") and flip else 0
         parts[name] = lit(weapon(STEEL, GOLD), px=5.5, gain=1.0)
-    flipped = False
+    flipped, drop = False, 0
     empty = wings(STONE)
     empty.alpha_composite(relief(mask(shield(.86)), **{**STONE, "top": (60, 58, 62), "bottom": (30, 28, 32)}))
     empty.alpha_composite(relief(ring(), **STONE))
