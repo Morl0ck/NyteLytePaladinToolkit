@@ -319,26 +319,11 @@ end
 -- A specific Blessing on the player (registry key, e.g. "BLESSING_MIGHT"),
 -- any rank, Greater version included. AS.IsMine(aura) says whether you cast it.
 function AS:GetBlessingByKey(key)
-	local names = {}
-	local entry = PK.Spells.byKey[key]
-	for _, n in ipairs(entry and entry.names or {}) do
-		names[n] = true
-	end
-	local r = PK.SpellRegistry:Get(key)
-	if r and r.name then
-		names[r.name] = true
-	end
-	for gkey, base in pairs(PK.Blessings.GREATER) do
-		if base == key then
-			for _, n in ipairs(PK.Spells.byKey[gkey] and PK.Spells.byKey[gkey].names or {}) do
-				names[n] = true
-			end
-		end
-	end
+	local names = PK.SpellRegistry:BlessingNames()
 	-- Prefer your own copy if there are two.
 	local other
 	for _, a in ipairs(self.auras) do
-		if self:Remaining(a) and names[a.name] then
+		if self:Remaining(a) and names[a.name] == key then
 			if AS.IsMine(a) then
 				return a
 			end
@@ -350,7 +335,10 @@ end
 
 -- Any Blessing on the player (from anyone, any rank).
 function AS:GetBlessing()
-	return self:FindByNamePrefix("Blessing of ") or self:FindByNamePrefix("Greater Blessing of ")
+	local names = PK.SpellRegistry:BlessingNames()
+	return self:Find(function(a)
+		return names[a.name] ~= nil
+	end)
 end
 
 function AS:GetByKey(key)

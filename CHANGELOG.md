@@ -18,6 +18,8 @@
   and in the middle of the screen, and the overlapping cells get red edges in
   `/ptk bless`. Only one of the two Blessings counts. Can be turned off in
   the settings.
+- Fixed: on non-English clients, Blessings from other paladins were reported
+  as missing.
 
 ## 0.15.0
 

@@ -16,25 +16,6 @@ local Roster = { members = {}, paladins = {} }
 local given, tried = {}, {}
 PK.Roster = Roster
 
--- "Blessing of Might" / "Greater Blessing of Might" -> "BLESSING_MIGHT"
-local function blessingNameMap()
-	local map = {}
-	for _, entry in ipairs(PK.Spells.list) do
-		local key = entry.category == "blessing" and entry.key or PK.Blessings.GREATER[entry.key]
-		if key then
-			for _, name in ipairs(entry.names) do
-				map[name] = key
-			end
-			-- Localized name from the player's spellbook, if resolved.
-			local r = PK.SpellRegistry:Get(entry.key)
-			if r and r.name then
-				map[r.name] = key
-			end
-		end
-	end
-	return map
-end
-
 local function units()
 	local list = {}
 	local n = GetNumGroupMembers and GetNumGroupMembers() or 0
@@ -156,7 +137,7 @@ function Roster:Scan()
 	if Compat.InCombat() then
 		return false
 	end
-	local nameMap, oaths = blessingNameMap(), oathNames()
+	local nameMap, oaths = PK.SpellRegistry:BlessingNames(), oathNames()
 	local members, paladins = {}, {}
 	for _, unit in ipairs(units()) do
 		if safeCall(UnitExists, unit) then

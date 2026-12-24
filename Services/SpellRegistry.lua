@@ -30,6 +30,7 @@ function R:Refresh()
 		byKey[entry.key] = r
 	end
 	self.byKey = byKey
+	self.blessingNames = nil
 	PK:Debug("SpellRegistry: %d known of %d", known, #Spells.list)
 	PK:Fire("PK_SPELLS_UPDATED")
 	return known
@@ -43,6 +44,31 @@ end
 function R:IsKnown(key)
 	local r = self.byKey[key]
 	return r ~= nil and r.known == true
+end
+
+-- Every name a Blessing's buff can have -> its key, Greater versions included
+-- ("Greater Blessing of Might" -> "BLESSING_MIGHT"), in English and in the
+-- client's language, also for Blessings you haven't learned. Spell names can
+-- load late and are slow to ask for: kept, but rebuilt after a minute.
+function R:BlessingNames()
+	if self.blessingNames and GetTime() - self.blessingNamesAt < 60 then
+		return self.blessingNames
+	end
+	local names = {}
+	for _, entry in ipairs(Spells.list) do
+		local key = entry.category == "blessing" and entry.key or PK.Blessings.GREATER[entry.key]
+		if key then
+			for _, name in ipairs(Spells.LookupNames(entry)) do
+				names[name] = key
+			end
+			local r = self:Get(entry.key)
+			if r and r.name then
+				names[r.name] = key
+			end
+		end
+	end
+	self.blessingNames, self.blessingNamesAt = names, GetTime()
+	return names
 end
 
 -- Number of known spells hinting at each tree: { holy = n, prot = n, ret = n }.
