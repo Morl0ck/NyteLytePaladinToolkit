@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Attack swing bar:** a thin bar under the Seal timer fills up until your
+  next auto-attack, from the game's own swing event. Can be turned off in the
+  settings (Seals).
 - **Echo text (Ret):** "Switch" above the suns at three Echo stacks, then
   "Attack" once you've cast another Seal, until your next hit uses the Echo.
   Can be turned off in the settings (Seals).

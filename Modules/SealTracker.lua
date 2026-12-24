@@ -65,6 +65,17 @@ local function build()
 	bar:SetMinMaxValues(0, 1)
 	PK.Theme.StyleFrame(bar, { bg = "unitBg" })
 
+	-- Your next auto-attack, in the space under the Seal bar.
+	local swingBar = CreateFrame("StatusBar", nil, container)
+	swingBar:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
+	swingBar:SetSize(BAR_WIDTH, 5)
+	swingBar:SetStatusBarTexture(PK.NC:BarTexture())
+	swingBar:SetStatusBarColor(PK.Theme.RGBA("accentLight"))
+	swingBar:SetMinMaxValues(0, 1)
+	PK.Theme.StyleFrame(swingBar, { bg = "unitBg" })
+	swingBar:Hide()
+	M.swingBar = swingBar
+
 	nameText = PK.Theme.Text(bar, "", "small", "text")
 	nameText:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 2)
 	timeText = PK.Theme.Text(bar, "", "small", "text")
@@ -108,6 +119,7 @@ local function build()
 	-- Redraw the bar ~10 times a second from the known expiration time.
 	local elapsed = 0
 	container:SetScript("OnUpdate", function(_, dt)
+		M:UpdateSwing() -- every frame: a swing is short
 		elapsed = elapsed + dt
 		if elapsed < 0.1 then
 			return
@@ -421,6 +433,29 @@ function M:UpdateTimer()
 	self:UpdateWarning(remaining)
 end
 
+-- PLAYER_SWING(length, weapon) comes with every swing you make (Forever only;
+-- 0 = main hand, the only one a Paladin swings with).
+function M:OnSwing(length, weapon)
+	local hand = PK.Secrets.SafeNumber(weapon)
+	if hand and hand ~= 0 then
+		return
+	end
+	length = PK.Secrets.SafeNumber(length) or AS.swingSpeed
+	self.swing = length and length > 0 and { at = GetTime(), length = length } or nil
+end
+
+-- Fills up until the next swing is due, and stays full while it waits (e.g.
+-- out of reach). Gone after combat.
+function M:UpdateSwing()
+	local s, swing = settings(), self.swing
+	local done = swing and (GetTime() - swing.at) / swing.length
+	local show = s.showSwing and s.showBar and done and (done < 1 or PK.Compat.InCombat())
+	self.swingBar:SetShown(show and true or false)
+	if show then
+		self.swingBar:SetValue(math.min(done, 1))
+	end
+end
+
 -- In combat, the last few seconds of a Seal turn the bar red and pulse the
 -- icon (plus an optional sound, once per Seal). A reminder, not advice.
 function M:UpdateWarning(remaining)
@@ -525,6 +560,9 @@ function M:OnEnable()
 	PK:On("PK_PROFILE_CHANGED", self, render)
 	PK:On("PK_SETTINGS_CHANGED", self, render)
 	PK:On("PK_HOLY_SEALS_UPDATED", self, render)
+	PK:RegisterEvent("PLAYER_SWING", self, function(_, _, length, weapon)
+		M:OnSwing(length, weapon)
+	end)
 	PK:RegisterEvent("PLAYER_REGEN_DISABLED", self, render)
 	PK:RegisterEvent("PLAYER_REGEN_ENABLED", self, render)
 	self:Render()
@@ -536,6 +574,8 @@ function M:OnDisable()
 	PK:Off("PK_PROFILE_CHANGED", self)
 	PK:Off("PK_SETTINGS_CHANGED", self)
 	PK:Off("PK_HOLY_SEALS_UPDATED", self)
+	PK:UnregisterEvent("PLAYER_SWING", self)
+	self.swing = nil
 	PK:UnregisterEvent("PLAYER_REGEN_DISABLED", self)
 	PK:UnregisterEvent("PLAYER_REGEN_ENABLED", self)
 	current = nil

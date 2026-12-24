@@ -68,6 +68,7 @@ S.SECTIONS = {
 	{ key = "seals", label = L["Seals"], module = "SealTracker", frames = { "SealTracker", "Echo" },
 		sounds = { seal = true }, options = {
 		flag(L["Time bar"], "SealTracker", "showBar"),
+		flag(L["Attack swing bar under it"], "SealTracker", "showSwing", true),
 		{ label = L["Warn in the last 5 seconds (combat)"], get = function()
 			return (ms("SealTracker").warnSeconds or 0) > 0
 		end, set = function(v)

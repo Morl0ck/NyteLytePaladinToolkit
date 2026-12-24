@@ -122,6 +122,7 @@ Presets.moduleSettings = {
 	},
 	SealTracker = {
 		showBar = true,
+		showSwing = true, -- thin bar under it: time to your next auto-attack
 		iconSize = 30,
 		showEcho = true, -- Unsealed Wrath's Echo stacks (Ret), in their own frame
 		echoLook = "suns", -- "suns" (three that light up) or "icon" (the game's icon with a glow)

@@ -19,7 +19,8 @@ Protection or Retribution**, with every part switchable per spec.
   Fury as Protection, and your Seal while you're in combat. `/ptk check` and
   ready checks report everything in chat.
 - **Seal Tracker:** your active Seal with a draining time bar, which turns red
-  in the last 5 seconds in combat. For
+  in the last 5 seconds in combat. A thin bar under it fills up until your
+  next auto-attack. For
   Retribution it also shows your **Echo** stacks as three suns that
   light up (or the plain icon), in a frame you can move on its own. Text
   above them says **Switch** at three stacks and **Attack** once you've cast
