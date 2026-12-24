@@ -192,3 +192,18 @@ do
 	AS:Scan()
 	settle()
 end
+
+-- R9: the master switch covers every warning; testing a sound still works.
+do
+	local playSound, on, played = PlaySound, P.profile.alerts.sound, 0
+	PlaySound = function() played = played + 1 end
+	P.profile.alerts.sound = false
+	for _, ev in ipairs(P.Sounds.EVENTS) do P.Sounds:Play(ev.key) end
+	assert(played == 0, "R9: silent when Sound alerts is off, played " .. played)
+	P.Sounds:Preview(P.Sounds.byKey.RAID_WARNING)
+	assert(played == 1, "R9: the Test button still plays")
+	P.profile.alerts.sound = true
+	P.Sounds:Play("seal")
+	assert(played == 2, "R9: plays when it's on")
+	PlaySound, P.profile.alerts.sound = playSound, on
+end

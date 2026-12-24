@@ -1212,9 +1212,7 @@ function M:OnEnable()
 				M:SetPulse(true)
 				PK:Print(PK.Theme.Color("gold", L["After combat:"] .. " ")
 					.. L["%d need your Blessing: %s"]:format(now, table.concat(M.missingNames or {}, ", ")))
-				if PK.profile.alerts.sound then
-					PK.Sounds:Play("rebuff")
-				end
+				PK.Sounds:Play("rebuff")
 			end
 		end
 	end)

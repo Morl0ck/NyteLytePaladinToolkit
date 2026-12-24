@@ -299,7 +299,7 @@ function M:Render()
 		end
 		lastStatus[r.id] = r.status
 	end
-	if newlyMissing and PK.profile.alerts.sound and not PK.Compat.InCombat() and GetTime() - lastSound > SOUND_THROTTLE then
+	if newlyMissing and not PK.Compat.InCombat() and GetTime() - lastSound > SOUND_THROTTLE then
 		lastSound = GetTime()
 		PK.Sounds:Play("missing")
 	end
@@ -355,7 +355,7 @@ function M:OnEnable()
 	PK:RegisterEvent("PLAYER_REGEN_DISABLED", self, render)
 	PK:RegisterEvent("PLAYER_REGEN_ENABLED", self, render)
 	PK:RegisterEvent("READY_CHECK", self, function()
-		if M:PrintCheck(L["ready check"]) > 0 and PK.profile.alerts.sound then
+		if M:PrintCheck(L["ready check"]) > 0 then
 			PK.Sounds:Play("readyCheck")
 		end
 	end)

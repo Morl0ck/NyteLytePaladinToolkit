@@ -34,6 +34,8 @@
   users.
 - Fixed: after a /reload in a battleground, Tank Kit warned about Righteous
   Fury even when it was up.
+- Fixed: the Seal and Tank Kit warnings still made a sound with "Sound alerts"
+  off.
 
 ## 0.15.0
 

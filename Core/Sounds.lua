@@ -102,7 +102,10 @@ function Sounds:Preview(s)
 	end
 end
 
--- Plays the sound picked for this warning ("None" plays nothing).
+-- Plays the sound picked for this warning ("None" plays nothing), unless
+-- "Sound alerts" is off.
 function Sounds:Play(event)
-	self:PlaySound(self:Get(event))
+	if PK.profile.alerts.sound then
+		self:PlaySound(self:Get(event))
+	end
 end
