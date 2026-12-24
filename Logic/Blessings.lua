@@ -398,7 +398,19 @@ function B.AssignedFor(assignments, paladin, class, target)
 	return row.classes and row.classes[class] or nil
 end
 
--- members: ordered list of { unit, name, class, usable = bool, buffs = map|nil }
+-- The next best Blessing for a class: the first of its priority list that is in
+-- `known` and not in `taken`, or nil. Tanks don't get Salvation.
+function B.Backup(class, taken, known, isTank)
+	for _, key in ipairs(B.PRIORITY[class] or {}) do
+		if known[key] and not taken[key] and not (isTank and key == "BLESSING_SALVATION") then
+			return key
+		end
+	end
+	return nil
+end
+
+-- members: ordered list of { unit, name, class, usable = bool, buffs = map|nil,
+-- key = the Blessing to give them (default: the assigned one) }
 -- buffs maps blessing key -> expirationTime (0 = no expiry); nil = unreadable.
 
 -- Seconds left on a member's blessing: nil if missing, math.huge if permanent.
@@ -414,6 +426,10 @@ function B.Remaining(member, key, now)
 	return left > 0 and left or nil
 end
 
+local function keyFor(assignments, me, m)
+	return m.key or B.AssignedFor(assignments, me, m.class, m.guid)
+end
+
 -- Who the buff button should target next. Returns member, key, remaining,
 -- reason, where reason is:
 --   "missing"  someone has no copy of your assigned blessing (first in order)
@@ -426,7 +442,7 @@ function B.PickTarget(assignments, me, members, now, refreshSec, refreshLowest)
 	local lowest, lowestKey, lowestLeft
 	local missing, missingKey
 	for _, m in ipairs(members) do
-		local key = B.AssignedFor(assignments, me, m.class, m.guid)
+		local key = keyFor(assignments, me, m)
 		if key and m.usable and m.buffs then
 			local left = B.Remaining(m, key, now)
 			if left == nil then
@@ -459,7 +475,7 @@ end
 function B.BuildQueue(assignments, me, members, now, refreshSec, refreshLowest, limit)
 	local missing, timed = {}, {}
 	for _, m in ipairs(members) do
-		local key = B.AssignedFor(assignments, me, m.class, m.guid)
+		local key = keyFor(assignments, me, m)
 		if key and m.usable and m.buffs then
 			local left = B.Remaining(m, key, now)
 			if left == nil then
@@ -502,7 +518,7 @@ end
 function B.Report(assignments, me, members, now, withinSec)
 	local missing, expiring = {}, {}
 	for _, m in ipairs(members) do
-		local key = B.AssignedFor(assignments, me, m.class, m.guid)
+		local key = keyFor(assignments, me, m)
 		if key and m.buffs then
 			local left = B.Remaining(m, key, now)
 			if left == nil then
@@ -557,7 +573,7 @@ end
 function B.CountNeeding(assignments, me, members, now, refreshSec)
 	local n, names = 0, {}
 	for _, m in ipairs(members) do
-		local key = B.AssignedFor(assignments, me, m.class, m.guid)
+		local key = keyFor(assignments, me, m)
 		if key and m.buffs then
 			local left = B.Remaining(m, key, now)
 			if left == nil or left < refreshSec then

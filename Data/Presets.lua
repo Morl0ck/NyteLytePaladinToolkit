@@ -139,6 +139,7 @@ Presets.moduleSettings = {
 		postCombatAlert = true, -- after a fight, flag new Blessing needs (deaths, dispels)
 		combatCycle = true, -- in combat, each press moves on to the next person in the pre-pull queue
 		useGreater = false, -- in a party/raid, cast Greater Blessings (when known)
+		backupBlessing = true, -- another paladin already gave yours: give the next best one
 		greaterSolo = false, -- with useGreater: also on yourself when not in a group
 		warnOverlap = true, -- warn when you give a class the same Blessing as another paladin
 		prepullMinutes = 10, -- ready check / "/ptk buffs": warn about Blessings ending this soon

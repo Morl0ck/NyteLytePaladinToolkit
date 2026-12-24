@@ -43,7 +43,8 @@ Protection or Retribution**, with every part switchable per spec.
     person who needs it**: missing first, then about to expire, then (by
     default) the lowest timer, so repeated presses refresh the oldest
     Blessings. It shows the target's class icon and name, and it never
-    casts on its own.
+    casts on its own. If another paladin already gave someone your Blessing,
+    it gives the next best one instead of overwriting it.
   - After a fight it pulses and lists anyone who now needs a rebuff (they
     died or lost it mid-fight); `/ptk buffs` and ready checks report who's
     missing a Blessing or about to lose it.

@@ -93,6 +93,7 @@ S.SECTIONS = {
 		sounds = { rebuff = true }, options = {
 		flag(L["Blessing buff button when solo"], "BlessingManager", "showWhenSolo"),
 		flag(L["Refresh the lowest timer when nobody needs it"], "BlessingManager", "refreshLowest"),
+		flag(L["If another paladin already gave it, give the next best Blessing"], "BlessingManager", "backupBlessing"),
 		flag(L["Move on to the next person in combat"], "BlessingManager", "combatCycle"),
 		{ label = L["Greater Blessings in a party or raid"], get = function()
 			return ms("BlessingManager").useGreater

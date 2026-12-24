@@ -14,6 +14,9 @@ local Roster = { members = {}, paladins = {} }
 -- own casts: given[id][key] = expiration, tried[id] = last press that didn't
 -- turn into a cast. Only used in a PvP match (see Compat.InPvPMatch).
 local given, tried = {}, {}
+-- Your last Blessing per member ([id] = key), for clients that don't say which
+-- buffs on others are yours. Unused once one was seen (Roster.seesMine).
+local lastCast = {}
 PK.Roster = Roster
 
 local function units()
@@ -61,10 +64,11 @@ end
 -- Blessings on a unit as { key = expirationTime } (0 = no expiry), or nil
 -- if the unit's buffs can't be read. Second return: your own Oath of Light
 -- on them as { expirationTime, duration, spellID }, if any. Third (only when
--- the first is nil): the Blessings that could be read.
-local function readBlessings(unit, nameMap, oaths)
+-- the first is nil): the Blessings that could be read. Fourth: the ones another
+-- paladin gave, as a set. id: the member's GUID or name.
+local function readBlessings(unit, nameMap, oaths, id)
 	local list, _, err = Compat.GetAuras(unit, "HELPFUL")
-	local set, oath = {}, nil
+	local set, oath, taken = {}, nil, {}
 	local unreadable = err ~= nil
 	Roster.lastReadError = err or Roster.lastReadError
 	for _, a in ipairs(list) do
@@ -74,7 +78,8 @@ local function readBlessings(unit, nameMap, oaths)
 			name = ""
 		end
 		-- Only "player" when you cast it (Forever hides other casters).
-		if oaths[name] and Secrets.SafeString(select(2, Secrets.Field(a, "sourceUnit"))) == "player" then
+		local mine = Secrets.SafeString(select(2, Secrets.Field(a, "sourceUnit"))) == "player"
+		if oaths[name] and mine then
 			oath = {
 				expirationTime = Secrets.SafeNumber(select(2, Secrets.Field(a, "expirationTime"))) or 0,
 				duration = Secrets.SafeNumber(select(2, Secrets.Field(a, "duration"))),
@@ -90,6 +95,10 @@ local function readBlessings(unit, nameMap, oaths)
 				PK.db.blessingLengths = PK.db.blessingLengths or {}
 				PK.db.blessingLengths[name] = length
 			end
+			if mine and id ~= Compat.UnitGUID("player") then
+				Roster.seesMine = true
+			end
+			taken[key] = not (mine or (not Roster.seesMine and lastCast[id] == key)) or nil
 			-- Keep the longest copy if the blessing shows up twice.
 			if set[key] == nil or exp == 0 or (set[key] ~= 0 and exp > set[key]) then
 				set[key] = exp
@@ -99,11 +108,19 @@ local function readBlessings(unit, nameMap, oaths)
 	if unreadable then
 		return nil, nil, set
 	end
-	return set, oath
+	return set, oath, nil, taken
 end
 
 local function idOf(m)
 	return m.guid or m.name
+end
+
+-- You cast this Blessing on m.
+function Roster:NoteCast(m, key)
+	lastCast[idOf(m)] = key
+	if m.taken then
+		m.taken[key] = nil
+	end
 end
 
 -- Your Blessing landed on m in a PvP match.
@@ -162,7 +179,7 @@ function Roster:Scan()
 					usable = online and not dead and visible,
 				}
 				local partial
-				m.buffs, m.myOath, partial = readBlessings(unit, nameMap, oaths)
+				m.buffs, m.myOath, partial, m.taken = readBlessings(unit, nameMap, oaths, idOf(m))
 				if not m.buffs and Compat.InPvPMatch() then
 					local id = idOf(m)
 					if dead then

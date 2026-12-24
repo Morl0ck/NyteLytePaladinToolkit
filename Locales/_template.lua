@@ -323,6 +323,7 @@ L["Greater Blessings in a party or raid"] = "Greater Blessings in a party or rai
 L["Greater Blessings on yourself when solo too"] = "Greater Blessings on yourself when solo too"
 L["Holy: Seal reminders (Light on bosses, Wisdom at low mana)"] = "Holy: Seal reminders (Light on bosses, Wisdom at low mana)"
 L["Icon with glow"] = "Icon with glow"
+L["If another paladin already gave it, give the next best Blessing"] = "If another paladin already gave it, give the next best Blessing"
 L["import a profile string"] = "import a profile string"
 L["import failed: %s"] = "import failed: %s"
 L["import profile"] = "import profile"

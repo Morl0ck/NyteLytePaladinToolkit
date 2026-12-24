@@ -157,7 +157,7 @@ if not MOCK_NO_AURAS then
 	assert(button:GetAttribute("spell") == "Blessing of Might")
 	assert(BM.next.reason == "missing" and BM.next.class == "ROGUE", "next: the rogue, missing")
 	-- Everyone buffed: the one with the least time left is next.
-	MOCK.unitAuras.party2 = { { name = "Blessing of Might", spellId = 19740, duration = 3600, expirationTime = GetTime() + 900 } }
+	MOCK.unitAuras.party2 = { { name = "Blessing of Might", spellId = 19740, duration = 3600, expirationTime = GetTime() + 900, mine = true } }
 	P.Roster:Scan()
 	assert(button:GetAttribute("unit") == "party2" and BM.next.reason == "lowest", "lowest timer: Stabby (15m) before you (50m)")
 	MOCK.unitAuras.party2 = nil
@@ -203,7 +203,7 @@ if not MOCK_NO_AURAS then
 	-- Option off: the script leaves the button alone (set before the pull).
 	-- After combat the scan checks the assumption: Stabby's buff is real now.
 	MOCK.unitAuras[first.unit] = { { name = "Blessing of Might", spellId = 19740, duration = 3600,
-		expirationTime = GetTime() + 3590 } }
+		expirationTime = GetTime() + 3590, mine = true } }
 	if first.unit == "player" then
 		MOCK.unitAuras.player = nil
 	end

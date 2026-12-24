@@ -141,6 +141,16 @@ function M:Evaluate()
 		if expected then
 			-- Your row says which Blessing you give yourself.
 			local aura = AS:GetBlessingByKey(expected)
+			local BM = PK.modules.BlessingManager
+			local me = BM.enabled and PK.Roster:Find(myId)
+			if me and aura and not AS.IsMine(aura) then
+				-- Another paladin gave you that one: yours is the backup, if any.
+				local backup, taken = BM:KeyFor(me, BM:Effective())
+				if taken and backup then
+					expected = backup
+					aura = AS:GetBlessingByKey(backup)
+				end
+			end
 			local fallback = registryIcon(expected) or registryIcon("BLESSING_MIGHT")
 			if aura and not AS.IsMine(aura) and AS:Remaining(aura) then
 				-- It's there, but another paladin cast it: yellow.

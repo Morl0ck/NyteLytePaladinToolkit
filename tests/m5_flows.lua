@@ -18,7 +18,7 @@ local function printedSince(n, text)
 	return nil
 end
 local function might(sec)
-	return { name = "Blessing of Might", spellId = 19740, duration = 3600, expirationTime = GetTime() + sec }
+	return { name = "Blessing of Might", spellId = 19740, duration = 3600, expirationTime = GetTime() + sec, mine = true }
 end
 
 if not MOCK_NO_AURAS then

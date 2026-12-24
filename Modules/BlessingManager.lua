@@ -595,8 +595,9 @@ function M:UseGreater()
 	return settings().useGreater == true and (settings().greaterSolo == true or inGroup())
 end
 
-local function blessingSpell(key)
-	if M:UseGreater() then
+-- single: the normal version, even with Greater Blessings on.
+local function blessingSpell(key, single)
+	if not single and M:UseGreater() then
 		local g = GREATER_OF[key] and PK.SpellRegistry:Get(GREATER_OF[key])
 		if g and g.known then
 			return g.name, g.icon
@@ -694,7 +695,7 @@ function M:UpdateButton()
 			hidden = target.hidden }
 		M:SetQueue(B.BuildQueue(eff, me(), members, now, refreshSec, settings().refreshLowest, QUEUE_MAX))
 		if target then
-			local spell, icon = blessingSpell(key)
+			local spell, icon = blessingSpell(key, target.single)
 			button:SetAttribute("type", "spell")
 			button:SetAttribute("spell", spell)
 			button:SetAttribute("unit", target.unit)
@@ -721,7 +722,7 @@ function M:SetQueue(queue)
 	end
 	local count = 0
 	for i, e in ipairs(queue) do
-		local spell = blessingSpell(e.key)
+		local spell = blessingSpell(e.key, e.member.single)
 		if spell then
 			count = i
 			button:SetAttribute("nlpt-unit" .. i, e.member.unit)
@@ -743,15 +744,43 @@ function M:CombatNext()
 	return self.queue[i]
 end
 
+-- The Blessing to give a roster member: the assigned one or, when another
+-- paladin already gave them that (yours would replace it), the next best you
+-- know that nobody else gave or is assigned to give. nil: leave them alone.
+-- Second return: true when the assigned one was taken.
+function M:KeyFor(m, eff)
+	local key = B.AssignedFor(eff, me(), m.class, m.guid)
+	if not (key and settings().backupBlessing and m.taken and m.taken[key]) then
+		return key, false
+	end
+	local taken = {}
+	for k in pairs(m.taken) do
+		taken[k] = true
+	end
+	for _, id in ipairs(self:Paladins()) do
+		local theirs = id ~= me() and B.AssignedFor(eff, id, m.class, m.guid)
+		if theirs then
+			taken[theirs] = true
+		end
+	end
+	return B.Backup(m.class, taken, (self:KnownSets()), m.role == "TANK"), true
+end
+
 -- Group members you could Bless, with range/usability for the buff button.
 function M:Members(eff)
-	local members = {}
-	for _, m in ipairs(Roster.members) do
-		local key = B.AssignedFor(eff, me(), m.class, m.guid)
-		local spell = key and blessingSpell(key)
+	local members, keys, split = {}, {}, {}
+	for i, m in ipairs(Roster.members) do
+		local key, taken = self:KeyFor(m, eff)
+		keys[i] = key or false
+		-- A Greater Blessing would land on them too: single ones for this class.
+		split[m.class] = split[m.class] or taken
+	end
+	for i, m in ipairs(Roster.members) do
+		local key = keys[i]
+		local spell = key and blessingSpell(key, split[m.class])
 		if spell then
 			members[#members + 1] = {
-				unit = m.unit, name = m.name, class = m.class, guid = m.guid,
+				unit = m.unit, name = m.name, class = m.class, guid = m.guid, key = key, single = split[m.class],
 				-- guess: battlegrounds only (what you cast there yourself)
 				buffs = m.buffs or m.guess, hidden = m.buffs == nil and m.guess ~= nil, triedAt = m.triedAt,
 				usable = m.usable and Roster:InRange(spell, m.unit) ~= false,
@@ -1124,10 +1153,15 @@ function M:OnBlessingCast(key, target, greater)
 		self:OnBattlegroundCast(key, target, greater)
 		return
 	end
+	local m = memberByName(target)
+	for _, other in ipairs(m and Roster.members or {}) do
+		if other == m or (greater and other.class == m.class) then
+			Roster:NoteCast(other, key)
+		end
+	end
 	if not PK.Compat.InCombat() then
 		return -- out of combat the next scan reads the real buff
 	end
-	local m = memberByName(target)
 	local q = button and tonumber(button:GetAttribute("nlpt-index"))
 	log("cast", { key = key, target = target, matched = m and m.name or nil,
 		queueIndex = q, queueSize = #self.queue, cycling = self.cycling,
