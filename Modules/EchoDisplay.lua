@@ -295,7 +295,6 @@ function E.BuildMoves()
 			group(p.glow, { { "Alpha", 1, LAND, 0, 0 }, { "Alpha", 2, 0.2, 0, 1 }, { "Scale", 2, 0.45, 0.3, 0.3 } }),
 			flash(f.weapon, 0.46, 1.12, LAND),
 		},
-		bump = { group(p.weapon, { { "Scale", 1, 0.26, 1.08, 1.08 } }) },
 		spent1 = burst(f.shield),
 		spent2 = burst(f.shield, f.wings),
 		spent3 = burst(f.shield, f.wings, f.weapon),
@@ -312,31 +311,35 @@ function E.Play(name)
 	end
 end
 
--- What changed since the last look at our count?
+-- Plays what our count newly reached. Each piece arrives once: hits that only
+-- renew the stacks, and a guess taken back and made again, stay still.
+local SETTLED = 1.5 -- seconds a lower count must hold before it is believed
+
 function E:Animate(echo)
-	local last = self.last
-	local now = { stacks = echo and math.max(1, echo.stacks or 1) or 0, seal = AS.EchoSeal(echo),
-		ends = echo and echo.expirationTime or 0 }
-	local on = look() == "crest" and settings().crestAnimate
-	self.last = on and now or nil
-	if not (on and last) or now.stacks == 0 then
+	if not (look() == "crest" and settings().crestAnimate) then
+		self.peak = nil
 		return
 	end
-	if last.stacks > 0 and last.seal and now.seal and last.seal ~= now.seal then
+	local t = GetTime()
+	local now = { stacks = echo and math.min(MAX, math.max(1, echo.stacks or 1)) or 0, seal = AS.EchoSeal(echo), at = t }
+	local peak = self.peak
+	if not peak then
+		self.peak = now -- just switched on: nothing arrived
+		return
+	end
+	if now.stacks > 0 and peak.stacks > 0 and peak.seal and now.seal and peak.seal ~= now.seal then
 		self.flashes.weapon.picture:SetTexture(MEDIA .. "Crest" .. E.Weapon())
-		E.Play("spent" .. math.min(last.stacks, MAX))
+		E.Play("spent" .. peak.stacks)
 		E.Play("stamp")
-	elseif now.stacks > last.stacks then
+		self.peak = now
+	elseif now.stacks > peak.stacks then
 		if now.stacks >= MAX then
 			self.flashes.weapon.picture:SetTexture(MEDIA .. "Crest" .. E.Weapon())
-			E.Play("weapon")
-		elseif now.stacks == 2 then
-			E.Play("wings")
-		else
-			E.Play("shield")
 		end
-	elseif now.stacks >= MAX and now.ends > last.ends + 0.5 then
-		E.Play("bump")
+		E.Play(({ "shield", "wings", "weapon" })[now.stacks])
+		self.peak = now
+	elseif now.stacks == peak.stacks or t - peak.at > SETTLED then
+		self.peak = now
 	end
 end
 

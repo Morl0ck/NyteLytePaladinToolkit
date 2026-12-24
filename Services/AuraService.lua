@@ -424,13 +424,13 @@ local function provisional(now, store)
 	if AS.lastTargetHit and now - AS.lastTargetHit <= CAST_AURA_WINDOW then
 		return store()
 	end
-	local undo = { at = now, echo = AS.echo, lastStoreAt = AS.lastStoreAt, twist = AS.twist }
+	local undo = { at = now, echo = AS.echo, lastStoreAt = AS.lastStoreAt, twist = AS.twist, swingOpen = AS.swingOpen }
 	local note = store()
 	AS.provisional = undo
 	C_Timer.After(CONFIRM_WINDOW, function()
 		if AS.provisional == undo then
 			AS.provisional = nil
-			AS.echo, AS.lastStoreAt, AS.twist = undo.echo, undo.lastStoreAt, undo.twist
+			AS.echo, AS.lastStoreAt, AS.twist, AS.swingOpen = undo.echo, undo.lastStoreAt, undo.twist, undo.swingOpen
 			AS:Trail("no hit followed: undone")
 			PK:Fire("PK_AURAS_UPDATED")
 		end
@@ -459,7 +459,7 @@ PK:RegisterEvent("UNIT_AURA", AS, function(_, _, unit, info)
 			if tw and added and removed and now - tw.at >= CAST_AURA_WINDOW then
 				note = " = Echo swap" .. provisional(now, function()
 					AS.twist = nil
-					AS.lastStoreAt = now
+					AS.lastStoreAt, AS.swingOpen = now, false
 					return AS:StoreEcho(tw.seal, now)
 				end)
 			elseif updated and not added and not removed and not tw and afterCast and AS:HasUnsealedWrath()
@@ -467,7 +467,7 @@ PK:RegisterEvent("UNIT_AURA", AS, function(_, _, unit, info)
 				local seal = AS:GetSeal()
 				if seal then
 					note = " = Echo stack" .. provisional(now, function()
-						AS.lastStoreAt = now
+						AS.lastStoreAt, AS.swingOpen = now, false
 						return AS:StoreEcho(seal, now)
 					end)
 				end
@@ -617,6 +617,9 @@ local SAME_SWING = 0.5
 -- ...and so are hits sooner than this share of your weapon speed after the
 -- last stored swing (haste and parries can shorten a swing a little).
 local SWING_FRACTION = 0.7
+-- The game reports your swings (PLAYER_SWING, Forever). Once it has, only they
+-- count: a hit belongs to a swing up to this long before it, or this long after.
+local SWING_BEFORE, SWING_AFTER = 0.7, 0.3
 
 local VENGEANCE_MAX, VENGEANCE_DURATION = 5, 30
 AS.hitStats = { hits = 0, crits = 0 }
@@ -680,9 +683,13 @@ function AS:OnTargetHit(physical, crit)
 	self.hitStats.hits = self.hitStats.hits + 1
 	local changed = false
 	local result = ""
-	if physical and not self:HasUnsealedWrath() then
+	local melee = physical or self.swingAt ~= nil -- swings can arrive as Holy damage
+	if melee and not self:HasUnsealedWrath() then
 		result = " (no Unsealed Wrath)"
-	elseif physical then
+	elseif melee and self.swingAt and self:TooSoonForSwing(now) then
+		result = " (not a swing)"
+		self.earlyHit = now -- unless its swing is reported right after
+	elseif melee then
 		local seal = self:GetSeal()
 		local tw = self.twist
 		if tw and now - tw.at < SWING_GRACE then
@@ -702,7 +709,7 @@ function AS:OnTargetHit(physical, crit)
 			-- 3.4 s weapon, and the game's buffs didn't change for it).
 			result = result .. " (too soon for a swing)"
 		else
-			self.lastStoreAt = now
+			self.lastStoreAt, self.swingOpen = now, false
 			result = result .. self:StoreEcho(seal, now)
 			changed = true
 		end
@@ -711,8 +718,12 @@ function AS:OnTargetHit(physical, crit)
 	return self:OnCrit(crit, now) or changed
 end
 
--- Is `now` too soon after the last stored copy to be another swing?
+-- Is `now` too soon after the last stored copy to be another swing? With the
+-- game's swing reports: is there no swing of yours it could belong to?
 function AS:TooSoonForSwing(now)
+	if self.swingAt then
+		return not (self.swingOpen and now - self.swingAt <= SWING_BEFORE)
+	end
 	return self.lastStoreAt ~= nil
 		and now - self.lastStoreAt < math.max(SAME_SWING, SWING_FRACTION * (self.swingSpeed or 0))
 end
@@ -924,6 +935,23 @@ PK:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", AS, function(_, _, unit, _, spellID
 end)
 
 
+-- weapon 0 is the main hand, the only one a Paladin swings.
+PK:RegisterEvent("PLAYER_SWING", AS, function(_, _, _, weapon)
+	local hand = Secrets.SafeNumber(weapon)
+	if not AS.frozen or (hand and hand ~= 0) then
+		return
+	end
+	local now = GetTime()
+	AS.swingAt, AS.swingOpen = now, true
+	local early = AS.earlyHit
+	AS.earlyHit = nil
+	if early and now - early <= SWING_AFTER and AS:OnTargetHit(true, false) then
+		PK:Fire("PK_AURAS_UPDATED")
+	end
+end)
+
+local MISSES = { MISS = true, DODGE = true, PARRY = true }
+
 PK:RegisterEvent("UNIT_COMBAT", AS, function(_, _, unit, action, descriptor, _, school)
 	if not AS.frozen or Compat.IsSecret(unit) or Compat.IsSecret(action) then
 		return
@@ -939,6 +967,9 @@ PK:RegisterEvent("UNIT_COMBAT", AS, function(_, _, unit, action, descriptor, _, 
 		end
 	end
 	-- "target" only: the same hit also arrives as nameplateN / softenemy.
+	if unit == "target" and MISSES[action] and not (IsInGroup and IsInGroup()) then
+		AS.swingOpen = false -- your swing didn't land (in a group it may be anyone's)
+	end
 	if unit ~= "target" or action ~= "WOUND" then
 		return
 	end

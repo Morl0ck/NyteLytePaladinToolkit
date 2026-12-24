@@ -29,9 +29,16 @@ assert(echo(1, COMMAND, 10) == "", "nothing new: still")
 assert(echo(2, COMMAND, 11) == "wings", "second")
 assert(echo(3, COMMAND, 12) == "weapon", "third")
 assert(echo(3, COMMAND, 12) == "", "still full: still")
-assert(echo(3, COMMAND, 14) == "bump", "a hit at three")
-assert(echo(2, COMMAND, 14) == "", "running out is quiet")
+assert(echo(3, COMMAND, 14) == "", "hits at three only renew it: once is enough")
+assert(echo(2, COMMAND, 14) == "" and echo(3, COMMAND, 14) == "", "a guess taken back and made again: not twice")
+MOCK.advance(1)
 echo(3, COMMAND, 14)
+MOCK.advance(1)
+assert(echo(2, COMMAND, 14) == "" and echo(3, COMMAND, 14) == "", "counted from the last time it was full")
+echo(2, COMMAND, 14)
+MOCK.advance(2)
+assert(echo(2, COMMAND, 14) == "", "running out is quiet")
+assert(echo(3, COMMAND, 14) == "weapon", "really lost and reached again")
 assert(echo(1, RIGHTEOUS, 15) == "spent3 stamp", "used up: bursts, and the new one starts")
 echo(2, RIGHTEOUS, 15)
 assert(echo(1, COMMAND, 15) == "spent2 stamp", "bursts what was there")
@@ -69,7 +76,7 @@ for _, f in pairs(ED.parts) do animated(f) end
 for _, f in pairs(ED.flashes) do animated(f) end
 ED.BuildMoves()
 assert(made > 10, "movements built: " .. made)
-for _, name in ipairs({ "shield", "stamp", "wings", "weapon", "bump", "spent1", "spent2", "spent3" }) do
+for _, name in ipairs({ "shield", "stamp", "wings", "weapon", "spent1", "spent2", "spent3" }) do
 	local before = plays
 	ED.Play(name)
 	assert(plays > before, name .. " plays")
