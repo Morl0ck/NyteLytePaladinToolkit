@@ -82,6 +82,7 @@ function Config.BuildDefaults()
 	return {
 		specMode = "auto",
 		locked = true,
+		classicSettings = false, -- the settings tab: true = one long page, false = sections
 		modules = deepCopy(Presets.modules),
 		layout = layout,
 		cooldownLists = deepCopy(Presets.cooldownLists),

@@ -6,6 +6,7 @@ local _, PK = ...
 -- redraws the open page after spec, profile, layout or setting changes.
 -- The tab is split into sections (S.SECTIONS), one per feature: where it's
 -- turned on, its options, its warning sounds and its frame size together.
+-- The classic layout (profile.classicSettings) shows the same on one long page.
 
 local Presets = PK.Presets
 local SP = PK.SpecProfile
@@ -20,10 +21,9 @@ local MODE_BUTTONS = { "auto", "holy", "prot", "ret" }
 local W = 560 -- page width
 
 local page
-local modeButtons, navButtons, scaleHeaders = {}, {}, {}
+local redraw = {} -- functions that update what isn't a NyteCore value widget
 local currentSection = "general" -- kept until the next /reload
 S.frames = {} -- [section key] = its frame
-local statusText, lockButton, profileText
 
 local function ms(module)
 	return PK.Config:GetModuleSettings(module)
@@ -188,6 +188,15 @@ local function soundItems()
 	return out
 end
 
+-- A button's label, and whether it's the chosen one of its row.
+local function mark(b, label, selected)
+	b.nyteSelected = selected
+	b:SetLabel(label)
+	if b.NyteRefresh then
+		b:NyteRefresh()
+	end
+end
+
 -- Stacks widgets top to bottom on one section's frame.
 local function column(parent)
 	local NC, st = PK.NC, PK.NC.style
@@ -233,10 +242,11 @@ local function column(parent)
 	return c
 end
 
-local function addOptions(c, parent, options)
+-- prefix: put before each label (the classic page says which feature it's for).
+local function addOptions(c, parent, options, prefix)
 	for _, opt in ipairs(options) do
 		local x = opt.indent and 22 or 0
-		c.place(PK.NC:CreateCheck(parent, opt.label, function()
+		c.place(PK.NC:CreateCheck(parent, (prefix or "") .. opt.label, function()
 			return opt.get() and true or false
 		end, function(v)
 			opt.set(v and true or false)
@@ -246,24 +256,24 @@ local function addOptions(c, parent, options)
 	c.y = c.y - 4
 end
 
--- "Turned on for": one check per spec.
-local function addSpecs(c, parent, module)
-	local fs = PK.NC:CreateText(parent, L["Turned on for"])
+-- One check per spec for a module, on the row starting with `label`.
+local SPEC_X, SPEC_W = 140, 140
+local function addSpecs(c, parent, module, label, x, w)
+	local fs = PK.NC:CreateText(parent, label)
 	fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, c.y - 4)
 	for i, spec in ipairs(SPECS) do
 		local check = PK.NC:CreateCheck(parent, SP.LABELS[spec], function()
 			return PK.Config:IsModuleEnabled(module, spec)
 		end, function(v)
 			PK.Config:SetModuleEnabled(module, spec, v)
-		end, 130)
-		check:SetPoint("TOPLEFT", parent, "TOPLEFT", 140 + (i - 1) * 140, c.y)
+		end, w - 10)
+		check:SetPoint("TOPLEFT", parent, "TOPLEFT", x + (i - 1) * w, c.y)
 	end
 	c.y = c.y - PK.NC.style.rowHeight - PK.NC.style.gap
 end
 
--- Which sound each of these warnings plays.
+-- Which sound each of these warnings plays (keys: a set of Sounds.EVENTS keys).
 local function addSounds(c, parent, keys)
-	c.header(L["Sounds"])
 	for _, ev in ipairs(PK.Sounds.EVENTS) do
 		if keys[ev.key] then
 			local function preview()
@@ -286,7 +296,10 @@ end
 
 -- Frame sizes for the active spec (saved per spec, like positions).
 local function addSizes(c, parent, frames)
-	scaleHeaders[#scaleHeaders + 1] = c.header("")
+	local header = c.header("")
+	redraw[#redraw + 1] = function()
+		header.text:SetText(L["Frame size (%s)"]:format(SP.LABELS[SP:GetSpec()]))
+	end
 	local half = (W - 20) / 2
 	for i, module in ipairs(frames) do
 		local s = PK.NC:CreateSlider(parent, Presets.SHORT_LABELS[module] or module, 50, 200, 5, function()
@@ -294,46 +307,64 @@ local function addSizes(c, parent, frames)
 		end, function(v)
 			PK.Frames:SetScale(module, v / 100)
 		end, half)
-		s:SetPoint("TOPLEFT", parent, "TOPLEFT", (i - 1) * (half + 20), c.y)
+		local right = i % 2 == 0
+		s:SetPoint("TOPLEFT", parent, "TOPLEFT", right and half + 20 or 0, c.y)
+		if right or i == #frames then
+			c.y = c.y - 32 - PK.NC.style.gap - 4
+		end
 	end
-	c.y = c.y - 32 - PK.NC.style.gap - 4
 end
 
--- What only one section has.
-local EXTRA = {}
-
-function EXTRA.general(c, parent, addAlerts)
-	local NC = PK.NC
+local function addSpecMode(c, parent)
 	c.header(L["Spec"])
-	local modes = {}
+	local buttons = {}
 	for i, mode in ipairs(MODE_BUTTONS) do
-		modes[i] = NC:CreateButton(parent, SP.LABELS[mode], function()
+		buttons[i] = PK.NC:CreateButton(parent, SP.LABELS[mode], function()
 			SP:SetMode(mode)
 		end, 132)
-		modeButtons[mode] = modes[i]
 	end
-	c.buttons(unpack(modes))
-	statusText = c.line()
-	c.note(L["Each feature has its own section above. A dimmed one is turned off for your current spec."])
+	c.buttons(unpack(buttons))
+	local status = c.line()
+	redraw[#redraw + 1] = function()
+		for i, mode in ipairs(MODE_BUTTONS) do
+			local chosen = mode == PK.profile.specMode
+			mark(buttons[i], (chosen and PK.Theme.InlineIcon(PK.Theme.ICON, 12) .. " " or "") .. SP.LABELS[mode], chosen)
+		end
+		local d = SP:GetDecision()
+		status:SetText(d and L["Active: |cffffffff%s|r   (Auto %s)"]:format(SP.LABELS[d.spec],
+			SP:DescribeDetection(d.detected)) or "")
+	end
+end
 
-	c.header(L["Sounds"])
-	addAlerts()
+local function addOwnSoundsNote(c)
 	c.note(L["Own sounds: put custom1 ... custom5 (.ogg or .mp3) in Interface\\AddOns\\NyteLytePaladinToolkit_Sounds, then restart the game."])
+end
 
+local function addFrames(c, parent)
+	local NC = PK.NC
 	c.header(L["Frames"])
-	lockButton = NC:CreateButton(parent, L["Unlock frames"], function()
+	local lock = NC:CreateButton(parent, L["Unlock frames"], function()
 		PK.Frames:ToggleLock()
 	end, 150)
-	c.buttons(lockButton, NC:CreateButton(parent, L["Reset layout"], function()
+	redraw[#redraw + 1] = function()
+		lock:SetLabel(PK.Frames:IsLocked() and L["Unlock frames"] or L["Lock frames"])
+	end
+	c.buttons(lock, NC:CreateButton(parent, L["Reset layout"], function()
 		PK.Frames:ResetPositions()
 	end, 150), NC:CreateButton(parent, L["Movers tab"], function()
 		NC:OpenSettings("movers")
 	end))
 	c.note(L["Unlocking shows every Nyte addon's frames. Positions and sizes are saved per spec; Reset layout resets this addon's frames for the current spec."])
 	c.note(L["Percent of normal size, saved per spec. Shift + mouse wheel over a slider steps it; or unlock frames and scroll over a box."])
+end
 
+local function addProfile(c, parent)
+	local NC = PK.NC
 	c.header(L["Profile"])
-	profileText = c.line()
+	local current = c.line()
+	redraw[#redraw + 1] = function()
+		current:SetText(L["Current profile: |cffffffff%s|r"]:format(tostring(PK.Config:GetProfileName())))
+	end
 	c.buttons(NC:CreateButton(parent, L["Export"], exportProfile, 100),
 		NC:CreateButton(parent, L["Import"], importProfile, 100),
 		confirmButton(parent, L["Reset profile"], function()
@@ -346,6 +377,9 @@ function EXTRA.general(c, parent, addAlerts)
 	c.note(L["Profiles are shared by every Nyte addon: switch, copy or create them in the Profiles tab. Reset profile only resets this addon's settings (click twice)."]
 		.. " " .. L["Export your profile now and then: the Forever beta has a reported bug where saved settings can reset on a fresh client start. Type /ptk help for all commands."])
 end
+
+-- Below a section's checkboxes, where it has more than those.
+local EXTRA = {}
 
 function EXTRA.seals(c, parent)
 	c.place(PK.NC:CreateDropdown(parent, L["Echo look"], function()
@@ -371,26 +405,66 @@ end
 local function buildSection(parent, section)
 	local f = CreateFrame("Frame", nil, parent)
 	local c = column(f)
-	local extra = EXTRA[section.key]
 	if section.module then
 		c.y = -4
-		addSpecs(c, f, section.module)
+		addSpecs(c, f, section.module, L["Turned on for"], SPEC_X, SPEC_W)
 		c.header(L["Options"])
 		addOptions(c, f, section.options)
-		if extra then
-			extra(c, f)
+		if EXTRA[section.key] then
+			EXTRA[section.key](c, f)
 		end
 		if section.sounds then
+			c.header(L["Sounds"])
 			addSounds(c, f, section.sounds)
 		end
 		addSizes(c, f, section.frames)
 	else
-		extra(c, f, function()
-			addOptions(c, f, section.options)
-		end)
+		addSpecMode(c, f)
+		c.note(L["Each feature has its own section above. A dimmed one is turned off for your current spec."])
+		c.header(L["Sounds"])
+		addOptions(c, f, section.options)
+		addOwnSoundsNote(c)
+		addFrames(c, f)
+		addProfile(c, f)
 	end
 	f:SetSize(W, -c.y)
 	return f
+end
+
+-- The same settings on one long page, in the order they had before sections.
+local function buildClassic(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	local c = column(f)
+	addSpecMode(c, f)
+	c.header(L["Modules per spec"])
+	for _, module in ipairs(Presets.MODULES) do
+		addSpecs(c, f, module, Presets.MODULE_LABELS[module], 230, 110)
+	end
+	addFrames(c, f)
+	addSizes(c, f, Presets.FRAMES)
+	c.header(L["Options"])
+	local sounds = {}
+	for _, section in ipairs(S.SECTIONS) do
+		addOptions(c, f, section.options, section.module and section.label .. ": ")
+		if EXTRA[section.key] then
+			EXTRA[section.key](c, f)
+		end
+		for key in pairs(section.sounds or {}) do
+			sounds[key] = true
+		end
+	end
+	c.header(L["Sounds"])
+	addSounds(c, f, sounds)
+	addOwnSoundsNote(c)
+	addProfile(c, f)
+	f:SetSize(W, -c.y)
+	return f
+end
+
+local function scrollToTop()
+	if page.nyteScrollBy then
+		page.nyteScrollBy(100000)
+	end
 end
 
 -- No height returned: NyteCore measures what is shown, so each section
@@ -400,18 +474,34 @@ local function Build(parent)
 	local gap = NC.style.gap
 	local title = NC:CreateText(parent, PK.displayName .. "  " .. PK.Theme.Color("dim", "v" .. tostring(PK.version)))
 	title:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	S.classicCheck = NC:CreateCheck(parent, L["Everything on one page"], function()
+		return PK.profile.classicSettings
+	end, function(v)
+		PK.profile.classicSettings = v
+		S:Refresh()
+		scrollToTop()
+	end, 200)
+	S.classicCheck:SetPoint("TOPLEFT", parent, "TOPLEFT", W - 200, 2)
+
+	S.nav = CreateFrame("Frame", nil, parent)
+	S.nav:SetSize(W, NC.style.buttonHeight)
+	S.nav:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -22)
 	local width = (W - (#S.SECTIONS - 1) * gap) / #S.SECTIONS
 	for i, section in ipairs(S.SECTIONS) do
-		local b = NC:CreateButton(parent, section.label, function()
+		local b = NC:CreateButton(S.nav, section.label, function()
 			S:ShowSection(section.key)
 		end, width)
-		b:SetPoint("TOPLEFT", parent, "TOPLEFT", (i - 1) * (width + gap), -22)
-		navButtons[section.key] = b
+		b:SetPoint("TOPLEFT", S.nav, "TOPLEFT", (i - 1) * (width + gap), 0)
+		redraw[#redraw + 1] = function()
+			local off = section.module and not PK.Config:IsModuleEnabled(section.module, SP:GetSpec())
+			mark(b, off and PK.Theme.Color("dim", section.label) or section.label, section.key == currentSection)
+		end
 		local f = buildSection(parent, section)
 		f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -22 - NC.style.buttonHeight - gap)
-		f:SetShown(section.key == currentSection)
 		S.frames[section.key] = f
 	end
+	S.classic = buildClassic(parent)
+	S.classic:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -22)
 end
 
 -- Switches the open section (a key from S.SECTIONS), back at its top.
@@ -420,48 +510,25 @@ function S:ShowSection(key)
 		return
 	end
 	currentSection = key
-	for k, f in pairs(self.frames) do
-		f:SetShown(k == key)
-	end
 	self:Refresh()
-	if page.nyteScrollBy then
-		page.nyteScrollBy(100000)
-	end
+	scrollToTop()
 end
 
--- Redraws the labels and buttons that aren't NyteCore value widgets.
+-- Shows the chosen layout and section, and redraws the labels and buttons
+-- that aren't NyteCore value widgets.
 local function refreshPage()
 	if not page or not PK.profile then
 		return
 	end
-	local d = SP:GetDecision()
-	local mode = PK.profile.specMode
-	local function mark(b, label, selected)
-		b.nyteSelected = selected
-		b:SetLabel(label)
-		if b.NyteRefresh then
-			b:NyteRefresh()
-		end
+	local classic = PK.profile.classicSettings == true
+	S.nav:SetShown(not classic)
+	S.classic:SetShown(classic)
+	for key, f in pairs(S.frames) do
+		f:SetShown(not classic and key == currentSection)
 	end
-	for m, b in pairs(modeButtons) do
-		mark(b, m == mode and (PK.Theme.InlineIcon(PK.Theme.ICON, 12) .. " " .. SP.LABELS[m]) or SP.LABELS[m], m == mode)
+	for _, fn in ipairs(redraw) do
+		fn()
 	end
-	for _, section in ipairs(S.SECTIONS) do
-		local off = section.module and not PK.Config:IsModuleEnabled(section.module, SP:GetSpec())
-		mark(navButtons[section.key], off and PK.Theme.Color("dim", section.label) or section.label,
-			section.key == currentSection)
-	end
-	if d then
-		statusText:SetText(L["Active: |cffffffff%s|r   (Auto %s)"]:format(SP.LABELS[d.spec],
-			SP:DescribeDetection(d.detected)))
-	else
-		statusText:SetText("")
-	end
-	lockButton:SetLabel(PK.Frames:IsLocked() and L["Unlock frames"] or L["Lock frames"])
-	for _, header in ipairs(scaleHeaders) do
-		header.text:SetText(L["Frame size (%s)"]:format(SP.LABELS[SP:GetSpec()]))
-	end
-	profileText:SetText(L["Current profile: |cffffffff%s|r"]:format(tostring(PK.Config:GetProfileName())))
 end
 
 -- Called after anything the page shows changes: re-reads every widget when

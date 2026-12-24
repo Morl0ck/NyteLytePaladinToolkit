@@ -55,3 +55,15 @@ end
 S:ShowSection("nonsense")
 assert(S.frames.tank:IsShown(), "unknown section: nothing changes")
 S:ShowSection("general")
+
+-- The classic one-page layout: a switch, saved in the profile, sections by default.
+assert(P.Config.BuildDefaults().classicSettings == false and S.classicCheck, "sections by default, with a switch")
+local click = S.classicCheck:GetScript("OnClick")
+click(S.classicCheck)
+assert(P.profile.classicSettings == true, "the switch is saved")
+S:Refresh()
+assert(S.classic:IsShown() and not S.nav:IsShown(), "classic: one page, no section buttons")
+for key, f in pairs(S.frames) do assert(not f:IsShown(), "classic: section hidden: " .. key) end
+click(S.classicCheck)
+assert(P.profile.classicSettings == false and not S.classic:IsShown() and S.nav:IsShown() and S.frames.general:IsShown(),
+	"and back to the section that was open")
