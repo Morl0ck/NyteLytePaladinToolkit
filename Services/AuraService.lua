@@ -61,6 +61,40 @@ function AS.IsMine(aura)
 	return aura ~= nil and (aura.source == "player" or aura.predicted == true)
 end
 
+-- Registry keys in `category` -> set of the player's spell IDs for them.
+local function idsForCategory(category)
+	local ids = {}
+	for _, r in pairs(PK.SpellRegistry.byKey) do
+		if r.category == category and r.spellID then
+			ids[r.spellID] = true
+			for id in pairs(r.ids or {}) do
+				ids[id] = true
+			end
+		end
+	end
+	return ids
+end
+AS.IdsForCategory = idsForCategory
+
+-- A Seal cast no readable scan has shown yet: { spellID, at }. Combat hides your
+-- buffs before the next scan notices, so a Seal cast right at the pull is
+-- neither in the snapshot nor counted as a cast in combat.
+local unseenSeal
+local UNSEEN_MAX = 1 -- seconds a readable scan may lag behind the cast
+
+local function freeze()
+	AS.frozen = true
+	local cast = unseenSeal
+	unseenSeal = nil
+	if cast and AS:PredictCast(cast.spellID, true) then
+		AS.predictedSeal.expirationTime = cast.at + AS.predictedSeal.duration
+		AS.lastSealCast = cast.at
+		if AS.twist then
+			AS.twist.at = cast.at
+		end
+	end
+end
+
 -- Rescans the player's buffs. Returns true if the result was trusted.
 function AS:Scan()
 	-- In combat Forever refuses aura reads outright ("Auras cannot be accessed
@@ -68,7 +102,7 @@ function AS:Scan()
 	-- In a PvP match that's the whole match, also between fights.
 	if Compat.AurasAreSecret() then
 		if not self.frozen then
-			self.frozen = true
+			freeze()
 			PK:Debug("AuraService: frozen (auras secret)")
 		end
 		self.stanceSpellID = Compat.GetActiveStanceSpell()
@@ -93,7 +127,7 @@ function AS:Scan()
 	-- "can't see", not "no buffs".
 	if err or (inCombat and (#auras == 0 or unreadable > 0)) then
 		if not self.frozen then
-			self.frozen = true
+			freeze()
 			PK:Debug("AuraService: frozen (%d readable, %d unreadable)", #auras, unreadable)
 		end
 	else
@@ -112,6 +146,10 @@ function AS:Scan()
 		self.provisional = nil
 		self.lastTargetHit = nil
 		self.ironCreed = nil
+		if unseenSeal and (GetTime() - unseenSeal.at > UNSEEN_MAX
+			or self.SealKey((self:GetSeal())) == self.SealKey(unseenSeal)) then
+			unseenSeal = nil
+		end
 	end
 	self.stanceSpellID = Compat.GetActiveStanceSpell()
 	if _G.UnitAttackSpeed then
@@ -163,7 +201,13 @@ function AS:CheckPredictions(real)
 		self:GetProc("VENGEANCE")
 	end
 	local e, v = self.echo, self.vengeance
+	local seals = idsForCategory("seal")
+	local realSeal = find(function(a)
+		return seals[a.spellID] or a.name:sub(1, 8) == "Seal of "
+	end)
+	local seal = self:GetSeal()
 	local row = {
+		sealGuess = seal and seal.name or nil, sealReal = realSeal and realSeal.name or nil,
 		t = time(), hits = self.hitStats.hits, crits = self.hitStats.crits,
 		echoGuess = e and (tostring(e.sealName) .. " x" .. stacksOf(e)) or nil,
 		echoReal = realEcho and (realEcho.name .. " x" .. stacksOf(realEcho)) or nil,
@@ -226,21 +270,6 @@ function AS:FindByNamePrefix(prefix)
 		return a.name:sub(1, #prefix) == prefix
 	end)
 end
-
--- Registry keys in `category` -> set of the player's spell IDs for them.
-local function idsForCategory(category)
-	local ids = {}
-	for _, r in pairs(PK.SpellRegistry.byKey) do
-		if r.category == category and r.spellID then
-			ids[r.spellID] = true
-			for id in pairs(r.ids or {}) do
-				ids[id] = true
-			end
-		end
-	end
-	return ids
-end
-AS.IdsForCategory = idsForCategory
 
 -- The active Seal: the real aura when readable, else the in-combat prediction.
 function AS:GetSeal()
@@ -517,14 +546,15 @@ local function removeWhere(predicate)
 	end
 end
 
-function AS:PredictCast(spellID)
+-- sent: known to be your own cast.
+function AS:PredictCast(spellID, sent)
 	local key, r, byName = registryKeyFor(spellID)
 	if not key then
 		return false
 	end
 	-- A Seal-named spell you didn't cast is the Seal's own effect (Seal of
 	-- Command's damage on a hit), not a new Seal: it must not restart the bar.
-	if byName and r.category == "seal" and not (sentAt[spellID] and GetTime() - sentAt[spellID] < 3) then
+	if byName and r.category == "seal" and not sent and not (sentAt[spellID] and GetTime() - sentAt[spellID] < 3) then
 		self:Trail("Seal effect, not a cast")
 		return false
 	end
@@ -860,10 +890,20 @@ function AS:GetIronCreed()
 end
 
 PK:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", AS, function(_, _, unit, _, spellID)
-	if Compat.IsSecret(unit) or unit ~= "player" or not AS.frozen then
+	if Compat.IsSecret(unit) or unit ~= "player" then
 		return
 	end
 	local id = Secrets.SafeNumber(spellID)
+	if not AS.frozen then
+		local key, r
+		if id then
+			key, r = registryKeyFor(id)
+		end
+		if key and r.category == "seal" and sentAt[id] and GetTime() - sentAt[id] < 3 then
+			unseenSeal = { spellID = id, at = GetTime() }
+		end
+		return
+	end
 	if id then
 		local n = Compat.GetSpellName(id)
 		AS:Trail("cast " .. ((type(n) == "string" and not Compat.IsSecret(n)) and n or tostring(id)))

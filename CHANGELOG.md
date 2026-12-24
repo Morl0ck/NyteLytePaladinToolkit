@@ -7,6 +7,9 @@
   instead of overwriting it, or leaves them alone if there is none. Set your
   own order per class with "Backup order" in the settings (Blessings), or turn
   it off there.
+- Fixed: a Seal cast right as a fight started could be missed. The addon then
+  thought the old Seal was still up, and the Echo text said "Attack" after the
+  Echo was already used.
 
 ## 0.16.0
 
