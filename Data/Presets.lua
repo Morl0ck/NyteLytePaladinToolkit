@@ -78,7 +78,7 @@ Presets.cooldownLists = {
 Presets.layout = {
 	BuffSentinel = { point = "CENTER", x = 0, y = -110, scale = 1 }, -- was -120: touched the Seal Tracker
 	SealTracker = { point = "CENTER", x = 0, y = -150, scale = 1 },
-	CooldownHUD = { point = "CENTER", x = 0, y = -190, scale = 1 },
+	CooldownHUD = { point = "CENTER", x = 0, y = -198, scale = 1 }, -- was -190: touched the proc timers and the suns
 	BlessingManager = { point = "CENTER", x = 300, y = 0, scale = 1 },
 	TankKit = { point = "CENTER", x = 0, y = 120, scale = 1 },
 }

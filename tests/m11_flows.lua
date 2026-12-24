@@ -102,3 +102,11 @@ end
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist = unpack(kept, 1, 5)
 P.SpecProfile.GetSpec, ED.GameDraws = realSpec, realDraws
 ST:Render()
+
+-- Default spots: one long row of cooldowns stays clear of what's above it.
+do
+	local layout, echo = P.Presets.layout, P.Frames.EXTRA.Echo
+	local rowTop = layout.CooldownHUD.y + 20 -- a 40 px row around its center
+	assert(rowTop <= layout.SealTracker.y - 12 - 2 - 12, "below the seconds under the proc icons: " .. rowTop)
+	assert(rowTop <= layout.SealTracker.y + echo.y - 37, "below the lowest sun: " .. rowTop)
+end

@@ -65,13 +65,14 @@ end
 -- another frame, until they're dragged) and when they're in use.
 local EXTRA = {
 	Echo = {
-		beside = "SealTracker", x = 40, -- leaves room for Vengeance
+		beside = "SealTracker", x = 40, y = 12, -- leaves room for Vengeance, and the cooldowns below
 		used = function(spec)
 			return spec == "ret" and PK.Config:IsModuleEnabled("SealTracker", spec)
 				and PK.Config:GetModuleSettings("SealTracker").showEcho == true
 		end,
 	},
 }
+Frames.EXTRA = EXTRA
 
 local function isUsed(module, spec)
 	local extra = EXTRA[module]
@@ -84,7 +85,7 @@ end
 -- The default spot of an extra frame, and per spec the size its neighbour
 -- has there (the Echo used to be part of the Seal Tracker).
 local function besideDefaults(extra)
-	local point = { "LEFT", Frames:GetAnchor(extra.beside), "RIGHT", extra.x, 0 }
+	local point = { "LEFT", Frames:GetAnchor(extra.beside), "RIGHT", extra.x, extra.y }
 	local sets, saved = {}, db().profile.nyteMovers or {}
 	for _, spec in ipairs({ "holy", "prot", "ret" }) do
 		local pos = saved[moverID(extra.beside) .. "@" .. spec]

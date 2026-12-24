@@ -51,6 +51,8 @@
   and change your assignments.
 - Fixed: with the Blessing Manager turned off, your Blessings were still sent
   to PallyPower users.
+- Fixed: a long row of cooldowns overlapped the proc timers and the Echo suns
+  in their default spots. Frames you moved stay where they are.
 
 ## 0.15.0
 
