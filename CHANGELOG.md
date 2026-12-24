@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **New settings page:** the Paladin tab is split into sections (General,
+  Buffs, Seals, Cooldowns, Blessings, Tank). Each has everything about that
+  feature together: the specs it's on for, its options, its warning sounds
+  and its frame size. A dimmed section is off for your current spec.
 - **Works alongside PallyPower:** paladins running PallyPower Forever, PP
   Forever or Hand of Light now show up in the Blessing grid with their real
   assignments, marked "(PallyPower)", and count for group coverage and the
