@@ -30,6 +30,8 @@
   time someone asked.
 - Fixed: a PallyPower user could end up with two sets of assignments when
   messages used only their first name.
+- Fixed: player exceptions for people with long names never reached PallyPower
+  users.
 
 ## 0.15.0
 

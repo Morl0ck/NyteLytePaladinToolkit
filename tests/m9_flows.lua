@@ -152,3 +152,20 @@ do
 	local row = BM:Effective()[HM]
 	assert(row.classes.MAGE == "BLESSING_KINGS" and row.overrides["Player-1-BIGTANK"] == "BLESSING_KINGS", "R6: latest edits win")
 end
+
+-- R7: five exceptions with long names don't fit in one message.
+do
+	local list = {}
+	for i = 1, 8 do
+		list[i] = { class = "MAGE", target = "Abcdefghijkl Mnopqrstuvw" .. i, key = "BLESSING_KINGS" }
+	end
+	local count = 0
+	for _, text in ipairs(P.PallyPower.EncodeExceptions("Abcdefghijkl Mnopqrstuvwx", list)) do
+		assert(#text <= 250, "R7: message fits: " .. #text)
+		for _, e in ipairs(P.PallyPower.Parse(text).entries) do
+			count = count + 1
+			assert(e.target == list[count].target, "R7: in order")
+		end
+	end
+	assert(count == 8, "R7: every exception is sent, got " .. count)
+end

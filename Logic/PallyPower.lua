@@ -23,6 +23,7 @@ local PP = {}
 PK.PallyPower = PP
 
 PP.PREFIX = "PLPWR"
+PP.MAX_LENGTH = 250 -- the most Comm:Send accepts
 
 -- PallyPower's class order on Forever.
 PP.CLASSES = { "WARRIOR", "ROGUE", "PRIEST", "DRUID", "PALADIN", "HUNTER", "MAGE", "WARLOCK", "SHAMAN" }
@@ -202,21 +203,25 @@ function PP.EncodeAuraAssign(paladin, aura)
 end
 
 -- Per-player exceptions: list of { class, target, key } -> messages of up
--- to 5 each. key nil clears one; Blessings PallyPower lacks are skipped.
+-- to 5 each, fewer with long names. key nil clears one; Blessings PallyPower lacks are skipped.
 function PP.EncodeExceptions(paladin, list)
 	local out, parts = {}, {}
+	local function flush()
+		if #parts > 0 then
+			out[#out + 1] = "NASSIGN " .. table.concat(parts, "@")
+			parts = {}
+		end
+	end
 	for _, e in ipairs(list) do
 		local c, code = indexOf(PP.CLASSES, e.class), PP.BlessingCode(e.key)
 		if c and code then
-			parts[#parts + 1] = string.format("%s %d %s %d", PP.Wire(paladin), c, PP.Wire(e.target), code)
-			if #parts == 5 then
-				out[#out + 1] = "NASSIGN " .. table.concat(parts, "@")
-				parts = {}
+			local part = string.format("%s %d %s %d", PP.Wire(paladin), c, PP.Wire(e.target), code)
+			if #parts == 5 or #("NASSIGN " .. table.concat(parts, "@") .. "@" .. part) > PP.MAX_LENGTH then
+				flush()
 			end
+			parts[#parts + 1] = part
 		end
 	end
-	if #parts > 0 then
-		out[#out + 1] = "NASSIGN " .. table.concat(parts, "@")
-	end
+	flush()
 	return out
 end
