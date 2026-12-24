@@ -46,15 +46,17 @@ ED.Play = realPlay
 
 -- Built from calls the game knows, and every movement plays.
 local KNOWN = {}
-for name in ("SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOrigin SetOffset SetDuration SetOrder SetSmoothing SetStartDelay")
+for name in ("SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOrigin SetDuration SetOrder SetSmoothing SetStartDelay")
 	:gmatch("%S+") do KNOWN[name] = true end
 local made, plays = 0, 0
 local function animated(frame)
 	frame.CreateAnimationGroup = function()
-		return { SetLooping = function() end, Stop = function() end, IsPlaying = function() return false end,
+		return { SetLooping = function() error("nothing may add up over time") end, Stop = function() end, IsPlaying = function() return false end,
 			Play = function() plays = plays + 1 end,
 			CreateAnimation = function(_, kind)
-				assert(kind == "Alpha" or kind == "Scale" or kind == "Translation", kind)
+				-- Moving a frame that holds the game's pictures doesn't fully undo itself:
+				-- the sword drifted off the screen (seen 2026-12-24).
+				assert(kind == "Alpha" or kind == "Scale", "nothing may change place: " .. kind)
 				made = made + 1
 				return setmetatable({}, { __index = function(_, k)
 					assert(KNOWN[k], "unknown animation call " .. tostring(k))
