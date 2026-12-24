@@ -93,3 +93,23 @@ do
 	local out = sentTexts("^ASSIGN")
 	assert(out[#out] == "ASSIGN Holy Moly 7 3", "R3: the last edit arrives last: " .. table.concat(out, " ; "))
 end
+
+-- R4: a throttled message stays queued, waits a second and goes out.
+do
+	group({ HOLY })
+	local send, tries = C_ChatInfo.SendAddonMessage, 0
+	C_ChatInfo.SendAddonMessage = function(...)
+		tries = tries + 1
+		if tries == 1 then return 3 end
+		return send(...)
+	end
+	Comm:Send("ROW|first", "r4a")
+	Comm:Send("ROW|second", "r4b")
+	MOCK.tick(8)
+	assert(tries == 1 and Comm:Pending() == 2, "R4: kept and waiting: " .. tries .. " tries, " .. Comm:Pending() .. " queued")
+	MOCK.advance(2)
+	MOCK.tick(8)
+	C_ChatInfo.SendAddonMessage = send
+	local out = sentTexts("^ROW|")
+	assert(#out == 2 and out[1] == "ROW|first" and out[2] == "ROW|second" and Comm:Pending() == 0, "R4: both sent, in order")
+end

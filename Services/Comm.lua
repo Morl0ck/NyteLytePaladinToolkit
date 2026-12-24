@@ -17,6 +17,10 @@ Comm.stats = { sent = 0, received = 0, echoes = 0, ignored = 0 }
 PK.Comm = Comm
 
 local SEND_INTERVAL = 0.25
+-- Enum.SendAddonMessageResult values worth another try: AddonMessageThrottle,
+-- ChannelThrottle, AddOnMessageLockdown. The game's allowance refills slowly.
+local RETRY_RESULTS = { [3] = true, [8] = true, [11] = true }
+local RETRY_DELAY = 1
 local ticker
 
 local INSTANCE_GROUP = _G.LE_PARTY_CATEGORY_INSTANCE or 2
@@ -92,14 +96,23 @@ function Comm:Flush()
 		end
 		return
 	end
+	if self.retryAt and GetTime() < self.retryAt then
+		return
+	end
+	self.retryAt = nil
 	self.stats.blocked = nil
-	local key = table.remove(self.order, 1)
+	local key = self.order[1]
 	local text, prefix = self.queue[key], self.prefixes[key] or self.prefix
-	self.queue[key], self.prefixes[key] = nil, nil
 	local send = Compat.Resolve("C_ChatInfo.SendAddonMessage")
 	if send and text then
 		local ok, result = pcall(send, prefix, text, self:Channel())
 		local s = self.stats
+		if ok and RETRY_RESULTS[PK.Secrets.SafeNumber(result)] then
+			s.blocked = "throttled"
+			s.lastResult = tostring(result)
+			self.retryAt = GetTime() + RETRY_DELAY
+			return
+		end
 		s.sent = s.sent + 1
 		-- SendAddonMessage returns an Enum.SendAddonMessageResult (0 = success).
 		s.lastResult = ok and (Compat.IsSecret(result) and "<secret>" or tostring(result)) or ("error: " .. tostring(result))
@@ -107,6 +120,8 @@ function Comm:Flush()
 		s.lastSentAt = time()
 		PK:Debug("Comm send %s -> %s", tostring(text), s.lastResult)
 	end
+	table.remove(self.order, 1)
+	self.queue[key], self.prefixes[key] = nil, nil
 end
 
 function Comm:StartTicker()

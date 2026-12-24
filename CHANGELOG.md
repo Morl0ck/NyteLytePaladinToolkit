@@ -24,6 +24,8 @@
   the buff button showed old targets.
 - Fixed: changing a PallyPower user's Blessing back and forth in combat could
   send them the wrong one.
+- Fixed: Blessing sync messages the game refused for being sent too fast were
+  lost; now they are sent again.
 
 ## 0.15.0
 
