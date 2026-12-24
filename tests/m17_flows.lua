@@ -11,18 +11,15 @@ s.echoLook = "crest"
 local COMMAND, RIGHTEOUS = "Seal of Command", "Seal of Righteousness"
 local played, realPlay = {}, ED.Play
 ED.Play = function(name) played[#played + 1] = name end
--- What the game shows, as the markers on its pictures tell it.
-local realWatches, shows, sealKey = ED.watches, 0, nil
-ED.watches = {}
-for key, at in pairs({ crestShield = 1, crestWings = 2, ["crest" .. ED.Weapon()] = 3 }) do
-	ED.watches[key] = { IsVisible = function() return shows >= at end }
-end
-for _, key in ipairs({ "SEAL_COMMAND", "SEAL_RIGHTEOUSNESS" }) do
-	ED.watches["crestField_" .. key] = { IsVisible = function() return shows > 0 and sealKey == key end }
-end
-local function echo(stacks, seal)
-	played, shows, sealKey = {}, stacks, AS.SealKey({ name = seal })
+local function echo(stacks, seal, left)
+	played = {}
 	AS.auras, AS.frozen, AS.predictedSeal, AS.twist, AS.echo = {}, true, nil, nil, nil
+	if stacks > 0 then
+		local copies = {}
+		for i = 1, stacks do copies[i] = GetTime() + left end
+		AS.echo = { name = "Echo", sealName = seal, copies = copies, stacks = stacks, duration = 15,
+			expirationTime = GetTime() + left, predicted = true }
+	end
 	ST:UpdateEcho()
 	return table.concat(played, " ")
 end
@@ -42,9 +39,9 @@ echo(2, COMMAND, 14)
 MOCK.advance(2)
 assert(echo(2, COMMAND, 14) == "", "running out is quiet")
 assert(echo(3, COMMAND, 14) == "weapon", "really lost and reached again")
-assert(echo(1, RIGHTEOUS, 15) == "spent3 stamp", "used up: bursts, and the new one starts")
+assert(echo(1, RIGHTEOUS, 15) == "stamp", "used up: the new one starts")
 echo(2, RIGHTEOUS, 15)
-assert(echo(1, COMMAND, 15) == "spent2 stamp", "bursts what was there")
+assert(echo(1, COMMAND, 15) == "stamp", "and back")
 s.crestAnimate = false
 assert(echo(3, COMMAND, 15) == "", "option off")
 s.crestAnimate = true
@@ -52,15 +49,16 @@ assert(echo(3, COMMAND, 15) == "", "switching it on isn't a stack")
 s.echoLook = "suns"
 assert(echo(0) == "" and echo(1, COMMAND, 10) == "", "the crest only")
 s.echoLook = "crest"
-ED.Play, ED.watches = realPlay, realWatches
+ED.Play = realPlay
 
 -- Built from calls the game knows, and every movement plays.
 local KNOWN = {}
 for name in ("SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOrigin SetDuration SetOrder SetSmoothing SetStartDelay")
 	:gmatch("%S+") do KNOWN[name] = true end
-local made, plays = 0, 0
-local function animated(frame)
+local made, plays, moved, scales = 0, 0, {}, {}
+local function animated(frame, part)
 	frame.CreateAnimationGroup = function()
+		moved[part] = true
 		return { SetLooping = function() error("nothing may add up over time") end, Stop = function() end, IsPlaying = function() return false end,
 			Play = function() plays = plays + 1 end,
 			CreateAnimation = function(_, kind)
@@ -70,56 +68,31 @@ local function animated(frame)
 				made = made + 1
 				return setmetatable({}, { __index = function(_, k)
 					assert(KNOWN[k], "unknown animation call " .. tostring(k))
-					return function(_, ...) assert(select("#", ...) > 0) end
+					return function(_, ...)
+						assert(select("#", ...) > 0)
+						if part == "weapon" and kind == "Scale" then scales[k] = { ... } end
+					end
 				end })
 			end }
 	end
 end
-for _, f in pairs(ED.parts) do animated(f) end
-for _, f in pairs(ED.flashes) do animated(f) end
+for part, f in pairs(ED.parts) do animated(f, part) end
 ED.BuildMoves()
-assert(made > 10, "movements built: " .. made)
-for _, name in ipairs({ "shield", "stamp", "wings", "weapon", "spent1", "spent2", "spent3" }) do
+assert(made > 5, "movements built: " .. made)
+for _, name in ipairs({ "shield", "stamp", "wings", "weapon" }) do
 	local before = plays
 	ED.Play(name)
 	assert(plays > before, name .. " plays")
 end
--- The weapon falls as a stand-in of ours; its place comes from the time alone.
-do
-	assert(ED.drop, "a stand-in falls")
-	local weapon, y, x = ED.drop.pictures[1]
-	weapon.SetPoint = function(_, point, _, _, px, py) assert(point == "CENTER") x, y = px, py end
-	local function step(dt)
-		local fn = ED.drop:GetScript("OnUpdate")
-		if fn then fn(ED.drop, dt) end
-		return fn ~= nil
-	end
-	ED.Play("weapon")
-	step(0.001)
-	local high = y
-	assert(high > 50 and weapon:IsShown(), "starts high above: " .. tostring(high))
-	step(0.12)
-	assert(y < high and y > 5, "on its way down: " .. y)
-	step(0.12)
-	assert(y >= 0 and y < 5, "lands: " .. y)
-	step(0.5)
-	assert(not weapon:IsShown() and not step(0.1), "then the real one takes over and nothing keeps running")
-	for _ = 1, 300 do -- a long fight, uneven frames, some cut short by the next one
-		ED.Play("weapon")
-		for i = 1, 9 do step(0.013 * i) end
-		ED.Play("weapon")
-		step(0.05)
-		step(0.19)
-		assert(x == 0 and y >= 0 and y < 5, "always lands in the same spot: " .. x .. ", " .. y)
-	end
-	step(1)
-	for _, t in ipairs(ED.drop.pictures) do assert(not t:IsShown(), "no trail left behind") end
-end
+-- The weapon comes from above: shrunk toward a point far below it, to its own size.
+assert(scales.SetOrigin[3] < -50 and scales.SetScaleFrom[2] > 1 and scales.SetScaleTo[2] == 1, "falls into place")
+-- Only frames that hold nothing but the game's pieces move. Seen 2026-12-24: a
+-- weapon of ours fell, and pieces flashed, without a single Echo.
+assert(not moved.all, "the stone crest stays still")
+assert(ED.flashes == nil and ED.drop == nil, "no pictures of ours to play without an Echo")
 for _, f in pairs(ED.parts) do f.CreateAnimationGroup = nil end
-for _, f in pairs(ED.flashes) do f.CreateAnimationGroup = nil end
 ED.BuildMoves()
 ED.Play("weapon") -- a client without animations: nothing happens
-assert(not ED.drop:GetScript("OnUpdate"), "no stand-in either: the real one isn't hidden")
 
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(kept, 1, 6)
 P.SpecProfile.GetSpec = realSpec
