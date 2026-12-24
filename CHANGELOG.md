@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - **Attack swing bar:** a thin bar under the Seal timer fills up until your
   next auto-attack, from the game's own swing event. Can be turned off in the
