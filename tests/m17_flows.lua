@@ -11,15 +11,18 @@ s.echoLook = "crest"
 local COMMAND, RIGHTEOUS = "Seal of Command", "Seal of Righteousness"
 local played, realPlay = {}, ED.Play
 ED.Play = function(name) played[#played + 1] = name end
-local function echo(stacks, seal, left)
-	played = {}
+-- What the game shows, as the markers on its pictures tell it.
+local realWatches, shows, sealKey = ED.watches, 0, nil
+ED.watches = {}
+for key, at in pairs({ crestShield = 1, crestWings = 2, ["crest" .. ED.Weapon()] = 3 }) do
+	ED.watches[key] = { IsVisible = function() return shows >= at end }
+end
+for _, key in ipairs({ "SEAL_COMMAND", "SEAL_RIGHTEOUSNESS" }) do
+	ED.watches["crestField_" .. key] = { IsVisible = function() return shows > 0 and sealKey == key end }
+end
+local function echo(stacks, seal)
+	played, shows, sealKey = {}, stacks, AS.SealKey({ name = seal })
 	AS.auras, AS.frozen, AS.predictedSeal, AS.twist, AS.echo = {}, true, nil, nil, nil
-	if stacks > 0 then
-		local copies = {}
-		for i = 1, stacks do copies[i] = GetTime() + left end
-		AS.echo = { name = "Echo", sealName = seal, copies = copies, stacks = stacks, duration = 15,
-			expirationTime = GetTime() + left, predicted = true }
-	end
 	ST:UpdateEcho()
 	return table.concat(played, " ")
 end
@@ -49,7 +52,7 @@ assert(echo(3, COMMAND, 15) == "", "switching it on isn't a stack")
 s.echoLook = "suns"
 assert(echo(0) == "" and echo(1, COMMAND, 10) == "", "the crest only")
 s.echoLook = "crest"
-ED.Play = realPlay
+ED.Play, ED.watches = realPlay, realWatches
 
 -- Built from calls the game knows, and every movement plays.
 local KNOWN = {}

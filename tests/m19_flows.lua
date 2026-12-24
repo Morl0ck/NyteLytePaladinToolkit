@@ -1,4 +1,4 @@
--- The crest's movements follow what the game shows, when that can be noticed.
+-- The crest moves only by what the game shows, never by our own count.
 if MOCK_NO_AURAS then
 	return
 end
@@ -47,9 +47,11 @@ local function look(realStacks, guessed)
 	ST:UpdateEcho()
 	return table.concat(played, " ")
 end
-AS.frozen, ED.peak, ED.trust = true, nil, nil
+AS.frozen, ED.peak = true, nil
 look(0, 0)
-assert(look(1, 1) == "shield" and ED.trust, "seen appearing in a fight: trusted from then on")
+-- Seen 2026-12-24: every movement played in a fight without a single Echo.
+assert(look(0, 1) == "" and look(0, 2) == "" and look(0, 3) == "", "swings alone move nothing")
+assert(look(1, 1) == "shield", "the first real stack")
 assert(look(1, 2) == "", "our count ran ahead: nothing moves")
 assert(look(1, 3) == "", "no weapon that isn't there")
 assert(look(2, 3) == "wings", "the wings when they really come")
@@ -64,18 +66,15 @@ played, real = {}, 3
 ED.watches.crestHammer:GetScript("OnShow")(ED.watches.crestHammer)
 assert(table.concat(played, " ") == "weapon", "at once")
 
--- If the game hides that too, our own count is all there is.
+-- If the game hides that too: still, rather than wrong.
+AS.hitStats.trail = nil
 hidden = true
-MOCK.advance(3)
-look(3, 0)
-MOCK.advance(3)
-look(3, 0)
-seal = "SEAL_COMMAND"
-assert(look(3, 1) == "shield", "unreadable: by our count, got " .. table.concat(played, " "))
--- A marker that always says yes proves nothing.
-hidden, ED.trust, ED.peak, ED.said = false, nil, nil, nil
-look(3, 0)
-assert(look(3, 1) == "shield" and not ED.trust, "never changed: not trusted")
+assert(look(3, 0) == "" and look(3, 1) == "" and look(3, 2) == "" and look(3, 3) == "", "hidden: no movement")
+assert(table.concat(AS.hitStats.trail, " "):find("GAME hidden", 1, true), "and the report says so")
+hidden = false
+assert(look(3, 3) == "", "readable again: what is already there didn't just arrive")
+-- A marker that always says yes never moves anything.
+assert(look(3, 0) == "" and look(3, 1) == "", "never changes: still")
 
 -- The report for bug hunting: no names of other players in it.
 P.db.procLog = { { t = 1, echoGuess = "Seal of Command x2", echoReal = "Echo of Command x3", trail = "0.0 swing, 0.1 hit -> Command x1" } }
@@ -84,10 +83,10 @@ local realShow = P.CopyWindow.Show
 P.CopyWindow.Show = function(_, _, text) shown = text end
 SlashCmdList.NYTELYTEPALADINTOOLKIT("echo")
 P.CopyWindow.Show = realShow
-assert(shown and shown:find("Echo of Command x3", 1, true) and shown:find("0.0 swing", 1, true) and shown:find("trusted", 1, true), "report")
+assert(shown and shown:find("Echo of Command x3", 1, true) and shown:find("0.0 swing", 1, true) and shown:find("markers readable now", 1, true), "report")
 
 ED.Play = realPlay
-ED.trust, ED.peak, ED.said = nil, nil, nil
+ED.peak, ED.said = nil, nil
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(kept, 1, 6)
 P.SpecProfile.GetSpec = realSpec
 ST:Render()

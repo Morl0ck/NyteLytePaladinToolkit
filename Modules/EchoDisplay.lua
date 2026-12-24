@@ -337,39 +337,32 @@ local function gameShows()
 	return weapon and 3 or wings and 2 or shield and 1 or 0, seal
 end
 
--- The game's word once it is seen changing in a fight (a marker that always
--- says the same proves nothing), else our own count.
-function E:Count(echo)
-	local stacks, seal = gameShows()
-	if stacks then
-		local said = stacks .. " " .. (seal or "-")
-		if AS.frozen and self.said and self.said ~= said then
-			self.trust = true
-			AS:Trail("GAME " .. said)
-		end
-		self.said = AS.frozen and said or nil
-		if self.trust then
-			return stacks, seal
-		end
-	end
-	return echo and math.min(MAX, math.max(1, echo.stacks or 1)) or 0, echo and AS.SealKey({ name = AS.EchoSeal(echo) }) or nil
-end
-
--- Plays what the count newly reached. Each piece arrives once: hits that only
--- renew the stacks, and a guess taken back and made again, stay still.
+-- Plays what the game newly shows. Never by our own count: it goes up with
+-- your swings and can be wrong, so if the game hides this too nothing moves.
+-- Each piece arrives once: hits that only renew the stacks stay still.
 local SETTLED = 1.5 -- seconds a lower count must hold before it is believed
 
-function E:Animate(echo)
+function E:Animate()
 	if not (look() == "crest" and settings().crestAnimate) then
 		self.peak = nil
 		return
 	end
 	local t = GetTime()
 	local now = { at = t }
-	now.stacks, now.seal = self:Count(echo)
+	now.stacks, now.seal = gameShows()
+	-- For /ptk echo: what could be seen in the fight.
+	local said = now.stacks and now.stacks .. " " .. (now.seal or "-") or "hidden"
+	if AS.frozen and said ~= self.said then
+		AS:Trail("GAME " .. said)
+	end
+	self.said = AS.frozen and said or nil
+	if not now.stacks then
+		self.peak = nil
+		return
+	end
 	local peak = self.peak
 	if not peak then
-		self.peak = now -- just switched on: nothing arrived
+		self.peak = now -- just switched on or readable again: nothing arrived
 		return
 	end
 	if now.stacks > 0 and peak.stacks > 0 and peak.seal and now.seal and peak.seal ~= now.seal then
@@ -463,7 +456,7 @@ function E.BuildGameCrest()
 			-- The game may not run scripts here; then the next look notices.
 			pcall(slot.watchFrame.SetScript, slot.watchFrame, "OnShow", function()
 				if look() == "crest" and settings().crestAnimate then
-					E:Animate(AS:GetEcho())
+					E:Animate()
 				end
 			end)
 		end
@@ -643,7 +636,7 @@ function E:Update(draw)
 	root:Show()
 	local echo, source = AS:GetEcho()
 	self:UpdatePrompt(echo)
-	self:Animate(echo)
+	self:Animate()
 	-- The empty suns or stone crest: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
 	local outline = echo ~= nil or not Frames:IsLocked() or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath())
@@ -685,8 +678,8 @@ end
 -- /ptk echo: the last fights' swings, hits and counts, to copy into a report.
 PK:RegisterCommand("echo", function()
 	local out = { ("Toolkit %s, look %s, animate %s, game crest %s, markers %s"):format(PK.version, look(),
-		tostring(settings().crestAnimate), tostring(gameCrest ~= nil), E.trust and "trusted" or
-		(gameShows() and "readable, not trusted yet" or "unreadable")) }
+		tostring(settings().crestAnimate), tostring(gameCrest ~= nil), gameShows() and "readable now" or
+		"unreadable now") }
 	local rows = PK.db.procLog or {}
 	for i = #rows, math.max(1, #rows - 4), -1 do
 		local r = rows[i]

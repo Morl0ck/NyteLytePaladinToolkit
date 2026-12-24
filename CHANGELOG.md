@@ -7,7 +7,8 @@
   battle axe or sword in rays of light. Pick "Holy crest" under Echo look in
   the settings (Seals), your weapon below it, and turn it upside down if you
   like. Each piece arrives with a movement of its own and the crest bursts when
-  the Echo is used (can be turned off).
+  the Echo is used (can be turned off). It only moves for stacks the game
+  really shows, never for the addon's own count.
 - **Backup Blessing:** when another paladin already gave someone the Blessing
   you're assigned, the buff button gives the next best one for their class
   instead of overwriting it, or leaves them alone if there is none. Set your
