@@ -28,6 +28,8 @@
   lost; now they are sent again.
 - Fixed: Blessing sync resent assignments of paladins from old groups every
   time someone asked.
+- Fixed: a PallyPower user could end up with two sets of assignments when
+  messages used only their first name.
 
 ## 0.15.0
 

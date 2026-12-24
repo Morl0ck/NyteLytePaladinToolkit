@@ -66,6 +66,13 @@ local function member(name)
 end
 PPL.Member = member
 
+-- The name rows and exceptions are kept under: the member's full name, so a
+-- first name alone doesn't start a second entry for the same person.
+local function fullName(name)
+	local m = member(name)
+	return m and m.name or PP.CleanName(name)
+end
+
 -- Toolkit users are never taken from PallyPower.
 local function runsToolkit(m)
 	local bm = manager()
@@ -73,7 +80,7 @@ local function runsToolkit(m)
 end
 
 local function rowFor(name)
-	name = PP.CleanName(name)
+	name = fullName(name)
 	local row = PPL.rows[name]
 	if not row then
 		row = { classes = {}, overrides = {} }
@@ -86,7 +93,7 @@ end
 -- May `sender` change `paladin`'s row? Same rule PallyPower uses: your own,
 -- or anyone's if you lead or assist.
 local function allowed(sender, paladin)
-	if PP.CleanName(paladin) == PP.CleanName(sender) then
+	if fullName(paladin) == fullName(sender) then
 		return true
 	end
 	local m = member(sender)
@@ -150,7 +157,7 @@ function PPL:Apply(sender, msg)
 		for _, e in ipairs(msg.entries) do
 			local r, w = target(e.paladin)
 			if r then
-				r.overrides[PP.CleanName(e.target)] = e.key
+				r.overrides[fullName(e.target)] = e.key
 				row = r
 			end
 			why = why or w

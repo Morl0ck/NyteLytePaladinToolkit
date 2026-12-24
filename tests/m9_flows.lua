@@ -134,3 +134,21 @@ do
 	assert(#sentTexts("^ROW|.*HOLYMOLY") == 1, "R5: also to someone who just joined")
 	a["Player-1-OLDFRIEND"], a[HM] = nil, savedHM
 end
+
+-- R6: "Holy" and "Holy Moly" are the same paladin, "Big" and "Big Tank" the same target.
+do
+	group({ HOLY, { unit = "party2", name = "Big Tank", class = "WARRIOR" } }, "party2")
+	hear("PLPWR", "SELF 1010101010nn@nnnnnnnnn", "Holy Moly")
+	hear("PLPWR", "ASSIGN Holy 7 3", "Big Tank")
+	hear("PLPWR", "NASSIGN Holy_Moly 1 Big_Tank 2", "Holy Moly")
+	hear("PLPWR", "NASSIGN Holy 1 Big 3", "Holy Moly")
+	local names, targets = {}, {}
+	for name, row in pairs(PPL.rows) do
+		names[#names + 1] = name
+		for target in pairs(row.overrides) do targets[#targets + 1] = target end
+	end
+	assert(#names == 1 and names[1] == "Holy Moly", "R6: one row, got " .. table.concat(names, ", "))
+	assert(#targets == 1 and targets[1] == "Big Tank", "R6: one exception, got " .. table.concat(targets, ", "))
+	local row = BM:Effective()[HM]
+	assert(row.classes.MAGE == "BLESSING_KINGS" and row.overrides["Player-1-BIGTANK"] == "BLESSING_KINGS", "R6: latest edits win")
+end
