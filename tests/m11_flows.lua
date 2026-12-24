@@ -37,17 +37,24 @@ s.echoPrompt = false
 assert(state(COMMAND, 3, COMMAND) == nil and ED.promptText:GetText() == "", "option off")
 s.echoPrompt = true
 
--- With Blizzard's container the game draws "Switch" from three real stacks.
+-- With Blizzard's container the game writes both words, from the real Echo
+-- (one buff per Seal), so a wrong guess of ours can't change them.
 if not MOCK_NO_AURAS then
-	local slot
+	local slots = {}
 	CreateFrame = function(kind, name, parent, template)
 		local f = realCreate(kind, name, parent, template)
 		if kind == "AuraContainer" then
-			f.AddAuraSlot = function(_, key, _, opts)
+			f.AddAuraSlot = function(_, _, _, opts)
 				local b = MOCK.newFrame("AuraButton")
 				b.SetApplicationBar = function(_, _, o) b.from = o.minApplications end
+				local text = P.Theme.Text
+				P.Theme.Text = function(p, str, ...)
+					b.word = b.word or str
+					return text(p, str, ...)
+				end
 				opts.initializeFrame(b)
-				if key == "switch" then slot = b end
+				P.Theme.Text = text
+				slots[#slots + 1] = { button = b, ids = opts.candidateFilters.includeSpellIDs, host = parent }
 			end
 		end
 		return f
@@ -56,14 +63,40 @@ if not MOCK_NO_AURAS then
 	ED.gameFailed, ED.gameLook = nil, nil
 	ED:UpdateGame()
 	CreateFrame = realCreate
-	assert(slot and slot.from == 3, "the game's text starts at three stacks")
-	assert(state(COMMAND, 1, COMMAND) == nil and ED.promptHost:GetAlpha() == 1, "our guess may be low: the game decides")
-	assert(state(COMMAND, 3, COMMAND) == "switch" and ED.promptText:GetText() == "", "not written twice")
-	assert(state(COMMAND, 3, RIGHTEOUS, true) == "attack" and ED.promptHost:GetAlpha() == 0
-		and ED.promptText:GetText() == "Attack", "Attack replaces the game's Switch")
+	-- What the player reads with this real Echo up.
+	local function reads(id, stacks)
+		local out = {}
+		for _, slot in ipairs(slots) do
+			local word = slot.button.word
+			if (word == "Switch" or word == "Attack") and slot.ids[id] and stacks >= (slot.button.from or 1)
+				and slot.host:GetAlpha() > 0 then
+				out[#out + 1] = word
+			end
+		end
+		return table.concat(out, "+") .. ED.promptText:GetText()
+	end
+	local ECHO_COMMAND, ECHO_RIGHTEOUS = 1311703, 1311704
+	local function cast(seal, id)
+		AS.predictedSeal = { name = seal, spellID = id, duration = 30, expirationTime = GetTime() + 25, predicted = true }
+	end
+	state(COMMAND, 1, COMMAND)
+	cast(COMMAND, 20375)
+	ST:UpdateEcho()
+	assert(reads(ECHO_COMMAND, 3) == "Switch", "real stacks full, though we guessed one: " .. reads(ECHO_COMMAND, 3))
+	assert(reads(ECHO_COMMAND, 2) == "" and reads(ECHO_COMMAND, 0) == "", "not before three")
+	-- Reported from a fight: Seal changed, a hit that wasn't a swing made us think
+	-- the Echo was used up, and "Switch" came back.
+	assert(reads(ECHO_RIGHTEOUS, 3) == "Attack", "the other Seal's Echo is still up: " .. reads(ECHO_RIGHTEOUS, 3))
+	cast(RIGHTEOUS, 21084)
+	ST:UpdateEcho()
+	assert(reads(ECHO_RIGHTEOUS, 3) == "Switch" and reads(ECHO_COMMAND, 1) == "Attack", "follows your Seal")
+	AS.predictedSeal = nil
+	ST:UpdateEcho()
+	assert(reads(ECHO_COMMAND, 3) == "Switch", "no Seal up: time to cast one")
+	cast(COMMAND, 20375)
 	s.echoPrompt = false
-	state(COMMAND, 3, COMMAND)
-	assert(ED.promptHost:GetAlpha() == 0, "option off hides the game's text too")
+	ST:UpdateEcho()
+	assert(reads(ECHO_COMMAND, 3) == "" and reads(ECHO_RIGHTEOUS, 3) == "", "option off")
 	s.echoPrompt = true
 end
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist = unpack(kept, 1, 5)

@@ -31,7 +31,10 @@ local TIME_X, TIME_Y = 36, -23
 local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon
-local game, gameGlow, gamePrompt
+local game, gameGlow
+local gamePrompts -- { { seal, word, host, display }, ... } (nil: our own text)
+-- The Echo buff each Seal leaves.
+local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705 }
 
 local function settings()
 	return PK.Config:GetModuleSettings("SealTracker")
@@ -80,9 +83,6 @@ local function build()
 	guessIcon:Hide()
 
 	E.promptText = PK.Theme.Text(root, "", "title", "holy", "OVERLAY", "OUTLINE")
-	-- Holds the game's "Switch". Faded, never hidden: allowed in combat.
-	E.promptHost = CreateFrame("Frame", nil, root)
-	E.promptHost:SetAllPoints(root)
 
 	-- The glow at three stacks, breathing. This frame fades, and whatever
 	-- sits on it (the game's glow too) fades along.
@@ -118,6 +118,31 @@ function E.GameDraws()
 	return game ~= nil and PK.GameAuras:IsCertain("ECHO")
 end
 
+-- The game writes both words, each on a frame of ours per Seal's Echo: which
+-- ones may show depends only on the Seal you have up (E:UpdatePrompt), so it
+-- needs no guess about which hit used the Echo. Also only nice to have.
+function E.BuildPrompts()
+	gamePrompts = {}
+	for seal, id in pairs(ECHO_OF) do
+		for word, look in pairs({ switch = { L["Switch"], "holy", MAX }, attack = { L["Attack"], "ok" } }) do
+			local host = CreateFrame("Frame", nil, root)
+			host:SetAllPoints(root)
+			local display = PK.GameAuras:Create(host, 14, {
+				{ key = "word", ids = { [id] = true }, kind = "symbol", size = PROMPT_W, height = PROMPT_H, text = look[1],
+					color = look[2], frameAt = look[3] },
+			})
+			gamePrompts[#gamePrompts + 1] = { seal = seal, word = word, host = host, display = display }
+			if not display then
+				for _, p in ipairs(gamePrompts) do
+					p.host:Hide()
+				end
+				gamePrompts = nil
+				return
+			end
+		end
+	end
+end
+
 local function buildGame()
 	local GA = PK.GameAuras
 	game = GA:Create(root, 12, {
@@ -137,11 +162,7 @@ local function buildGame()
 		{ key = "icon", ids = "ECHO", kind = "symbol", size = ICON_GLOW, texture = MEDIA .. "IconGlow", add = true,
 			frameAt = MAX },
 	})
-	-- Also only nice to have: without it "Switch" goes by our own count.
-	gamePrompt = GA:Create(E.promptHost, 14, {
-		{ key = "switch", ids = "ECHO", kind = "symbol", size = PROMPT_W, height = PROMPT_H, text = L["Switch"],
-			color = "holy", frameAt = MAX },
-	})
+	E.BuildPrompts()
 end
 
 local function placeGame()
@@ -157,18 +178,21 @@ local function placeGame()
 		gameGlow:Place("suns", suns, root, (WIDTH - SUNS_GLOW_W) / 2)
 		gameGlow:Place("icon", icon, root, (ICON - ICON_GLOW) / 2)
 	end
-	if gamePrompt then
-		gamePrompt:Place("switch", on, root, promptAt())
+	for _, p in ipairs(gamePrompts or {}) do
+		p.display:Place("word", on, root, promptAt())
 	end
 end
 
 local function dropGame()
-	for _, d in pairs({ game or false, gameGlow or false, gamePrompt or false }) do
+	for _, d in pairs({ game or false, gameGlow or false }) do
 		if d then
 			pcall(d.container.Hide, d.container)
 		end
 	end
-	game, gameGlow, gamePrompt = nil, nil, nil
+	for _, p in ipairs(gamePrompts or {}) do
+		p.host:Hide()
+	end
+	game, gameGlow, gamePrompts = nil, nil, nil
 end
 
 -- Builds the game's version once and keeps it in step with the options.
@@ -201,8 +225,8 @@ function E:UpdateGame()
 	end)
 end
 
--- What the stacks ask for: "switch" (full), "attack" (another Seal is up, the
--- next hit uses them) or nil.
+-- What the stacks ask for by our own count: "switch" (full), "attack" (another
+-- Seal is up, the next hit uses them) or nil.
 local function promptFor(echo)
 	if not echo then
 		return nil
@@ -218,16 +242,22 @@ function E:UpdatePrompt(echo)
 	local on = settings().echoPrompt
 	local prompt = on and promptFor(echo) or nil
 	self.prompt = prompt
-	-- The game's "Switch" knows the real stacks; our own Seal casts end it.
-	self.promptHost:SetAlpha(on and prompt ~= "attack" and 1 or 0)
+	-- Faded, never hidden: allowed in combat.
+	local current = AS.SealKey((AS:GetSeal()))
+	for _, p in ipairs(gamePrompts or {}) do
+		local show = on and (p.word == "switch") == (current == nil or current == p.seal)
+		p.host:SetAlpha(show and 1 or 0)
+	end
 	local text = self.promptText
 	local x, y = promptAt()
 	text:ClearAllPoints()
 	text:SetPoint("CENTER", root, "LEFT", x + PROMPT_W / 2, y)
-	if prompt == "attack" then
+	if gamePrompts then
+		text:SetText("")
+	elseif prompt == "attack" then
 		text:SetTextColor(PK.Theme.RGBA("ok"))
 		text:SetText(L["Attack"])
-	elseif prompt == "switch" and not (gamePrompt and self.GameDraws()) then
+	elseif prompt == "switch" then
 		text:SetTextColor(PK.Theme.RGBA("holy"))
 		text:SetText(L["Switch"])
 	else

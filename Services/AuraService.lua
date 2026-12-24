@@ -261,7 +261,8 @@ function AS.SealKey(aura)
 		return nil
 	end
 	for key, r in pairs(PK.SpellRegistry.byKey) do
-		if r.category == "seal" and aura.spellID and (r.spellID == aura.spellID or (r.ids and r.ids[aura.spellID])) then
+		if r.category == "seal" and ((aura.spellID and (r.spellID == aura.spellID or (r.ids and r.ids[aura.spellID])))
+			or (r.name and r.name == aura.name)) then
 			return key
 		end
 	end

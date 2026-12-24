@@ -180,7 +180,11 @@ local function notify(changed)
 	end
 end
 
+-- key: a KNOWN key, or a fixed set of IDs (returned as it is).
 function GA:IDs(key)
+	if type(key) == "table" then
+		return key
+	end
 	load()
 	local out = {}
 	for id in pairs(ids[key]) do
