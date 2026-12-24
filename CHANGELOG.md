@@ -32,6 +32,8 @@
   messages used only their first name.
 - Fixed: player exceptions for people with long names never reached PallyPower
   users.
+- Fixed: after a /reload in a battleground, Tank Kit warned about Righteous
+  Fury even when it was up.
 
 ## 0.15.0
 

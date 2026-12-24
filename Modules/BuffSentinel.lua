@@ -64,9 +64,7 @@ function M:Evaluate()
 	local results = {}
 
 	local inCombat = PK.Compat.InCombat()
-	-- In a battleground your buffs stay hidden between fights too: one that
-	-- isn't in the old snapshot may well be there, so don't call it missing.
-	local blind = AS.frozen and (not inCombat or PK.Compat.InPvPMatch())
+	local blind = AS:IsBlind()
 	local function add(id, label, aura, fallbackIcon, long, combatOnly, needsBuffs)
 		local remaining = AS:Remaining(aura)
 		local status

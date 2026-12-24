@@ -23,7 +23,7 @@ local function settings()
 end
 
 local function rfMissing()
-	return PK.SpellRegistry:IsKnown("RIGHTEOUS_FURY") and AS:GetByKey("RIGHTEOUS_FURY") == nil
+	return PK.SpellRegistry:IsKnown("RIGHTEOUS_FURY") and AS:GetByKey("RIGHTEOUS_FURY") == nil and not AS:IsBlind()
 end
 
 local function sealOfFuryActive()

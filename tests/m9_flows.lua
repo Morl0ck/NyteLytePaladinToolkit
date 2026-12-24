@@ -169,3 +169,26 @@ do
 	end
 	assert(count == 8, "R7: every exception is sent, got " .. count)
 end
+
+-- R8: /reload in a battleground: no buffs known, and none can be read.
+do
+	local mode, secret, auras = P.profile.specMode, C_Secrets.ShouldAurasBeSecret, AS.auras
+	P.SpecProfile:SetMode("prot")
+	AS:Scan()
+	MOCK.instance = "pvp"
+	C_Secrets.ShouldAurasBeSecret = function() return true end
+	AS.auras = {}
+	AS:Scan()
+	assert(not P.modules.TankKit:State().warningShown, "R8: hidden isn't missing")
+	MOCK.instance = nil
+	C_Secrets.ShouldAurasBeSecret = function() return false end
+	AS.auras = {}
+	local readable = MOCK.auras
+	MOCK.auras = {}
+	AS:Scan()
+	assert(P.modules.TankKit:State().warningShown, "R8: still warns when it's really missing")
+	MOCK.auras, C_Secrets.ShouldAurasBeSecret, AS.auras = readable, secret, auras
+	P.SpecProfile:SetMode(mode)
+	AS:Scan()
+	settle()
+end

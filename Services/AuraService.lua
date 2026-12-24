@@ -198,6 +198,13 @@ function AS:Remaining(aura)
 	return left
 end
 
+-- Your buffs are hidden and the snapshot may be old: one that isn't in it may
+-- well be up. (In a normal fight the snapshot is from just before the pull. In
+-- a battleground buffs stay hidden between fights too.)
+function AS:IsBlind()
+	return self.frozen and (not Compat.InCombat() or Compat.InPvPMatch())
+end
+
 -- First current aura matching predicate(aura), skipping expired ones.
 function AS:Find(predicate)
 	for _, aura in ipairs(self.auras) do
