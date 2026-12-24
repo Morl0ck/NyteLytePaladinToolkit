@@ -133,15 +133,16 @@ if not MOCK_NO_AURAS then
 	hit()
 	echo = AS:GetEcho()
 	assert(echo.sealName == AS:GetSeal().name and echo.stacks == 1 and AS.twist == nil, "consumed, new Seal stored")
-	-- Each copy lasts its own 15 s: stacks fall off one at a time.
+	-- Every hit renews all of them (seen 2026-12-24: still three in the game when
+	-- we had counted down to one).
 	hit()
 	MOCK.advance(10)
 	hit()
 	assert(AS:GetEcho().stacks == 3, "three copies")
 	MOCK.advance(6)
-	assert(AS:GetEcho().stacks == 1, "the two older copies ran out")
+	assert(AS:GetEcho().stacks == 3, "all renewed by the last hit, got " .. AS:GetEcho().stacks)
 	MOCK.advance(10)
-	assert(AS:GetEcho() == nil, "last copy ran out")
+	assert(AS:GetEcho() == nil, "and gone together")
 	-- The game's buff change can come before the hit report: a buff swapped
 	-- in and out while a twist is pending is the Echo swap.
 	MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-6", 21082) -- fresh Seal of the Crusader

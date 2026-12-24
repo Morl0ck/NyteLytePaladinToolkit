@@ -14,7 +14,7 @@
   it off there.
 - Your Echo stacks are now followed by the game's own swing event in combat, so
   faster swings, swings that hit as Holy damage and the opening swing of a
-  fight are no longer missed.
+  fight are no longer missed. Each hit renews all stacks, as in the game.
 - Fixed: Echoes of Seal of Light and Seal of Wisdom weren't shown.
 - Fixed: a Seal cast right as a fight started could be missed. The addon then
   thought the old Seal was still up, and the Echo text said "Attack" after the

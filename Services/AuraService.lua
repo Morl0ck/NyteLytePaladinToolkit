@@ -746,31 +746,22 @@ function AS:TooSoonForSwing(now)
 end
 
 -- Stores one copy of `seal` (Unsealed Wrath). Copies of another Seal are
--- used up first. Each copy lasts its own 15 s (stacks fall off one by one:
--- seen 2026-11-27, real stacks lower than all-at-once predicted).
+-- used up first. Each one renews all stacks to 15 s: twice on 2026-12-24 the
+-- game still had 3 when we, counting them down one by one, had 2 and 1.
 -- Returns a short note for the trail.
 function AS:StoreEcho(seal, now)
 	local result = ""
 	do
 		do
 			local echo = self:GetEcho()
-			local copies = {}
+			local stacks, copies = 1, {}
 			if echo and echoSeal(echo) == seal.name then
-				if echo.copies then
-					for _, t in ipairs(echo.copies) do
-						copies[#copies + 1] = t
-					end
-				else
-					for _ = 1, stacksOf(echo) do
-						copies[#copies + 1] = echo.expirationTime or now
-					end
-				end
+				stacks = math.min(ECHO_MAX, stacksOf(echo) + 1)
 			elseif echo then
 				result = " (used " .. shortSeal(echoSeal(echo)) .. " x" .. stacksOf(echo) .. ")"
 			end
-			copies[#copies + 1] = now + ECHO_DURATION
-			while #copies > ECHO_MAX do
-				table.remove(copies, 1)
+			for i = 1, stacks do
+				copies[i] = now + ECHO_DURATION
 			end
 			self.echo = {
 				name = "Echo", sealName = seal.name, icon = seal.icon, copies = copies, stacks = #copies,
