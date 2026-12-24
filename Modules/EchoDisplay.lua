@@ -311,7 +311,51 @@ function E.Play(name)
 	end
 end
 
--- Plays what our count newly reached. Each piece arrives once: hits that only
+-- What the game shows right now, from the markers on its pictures: stacks and
+-- the Seal's key, or nil when that can't be read.
+E.watches = {}
+local function visible(key)
+	local w = E.watches[key]
+	local ok, v = pcall(function() return w:IsVisible() end)
+	if ok and not PK.Compat.IsSecret(v) and type(v) == "boolean" then
+		return v
+	end
+	return nil
+end
+
+local function gameShows()
+	local shield, wings, weapon = visible("crestShield"), visible("crestWings"), visible("crest" .. E.Weapon())
+	if shield == nil or wings == nil or weapon == nil then
+		return nil
+	end
+	local seal
+	for key in pairs(ECHO_OF) do
+		if visible("crestField_" .. key) then
+			seal = key
+		end
+	end
+	return weapon and 3 or wings and 2 or shield and 1 or 0, seal
+end
+
+-- The game's word once it is seen changing in a fight (a marker that always
+-- says the same proves nothing), else our own count.
+function E:Count(echo)
+	local stacks, seal = gameShows()
+	if stacks then
+		local said = stacks .. " " .. (seal or "-")
+		if AS.frozen and self.said and self.said ~= said then
+			self.trust = true
+			AS:Trail("GAME " .. said)
+		end
+		self.said = AS.frozen and said or nil
+		if self.trust then
+			return stacks, seal
+		end
+	end
+	return echo and math.min(MAX, math.max(1, echo.stacks or 1)) or 0, echo and AS.SealKey({ name = AS.EchoSeal(echo) }) or nil
+end
+
+-- Plays what the count newly reached. Each piece arrives once: hits that only
 -- renew the stacks, and a guess taken back and made again, stay still.
 local SETTLED = 1.5 -- seconds a lower count must hold before it is believed
 
@@ -321,7 +365,8 @@ function E:Animate(echo)
 		return
 	end
 	local t = GetTime()
-	local now = { stacks = echo and math.min(MAX, math.max(1, echo.stacks or 1)) or 0, seal = AS.EchoSeal(echo), at = t }
+	local now = { at = t }
+	now.stacks, now.seal = self:Count(echo)
 	local peak = self.peak
 	if not peak then
 		self.peak = now -- just switched on: nothing arrived
@@ -379,13 +424,15 @@ local function dropCrest()
 		pcall(d.container.Hide, d.container)
 	end
 	gameCrest = nil
+	E.watches = {}
 end
 
 -- One container per moving piece. On its own, so the other looks don't depend
 -- on it: all of it or none.
 function E.BuildGameCrest()
 	local function picture(key, name, from)
-		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from }
+		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from,
+			watch = true }
 	end
 	local shield, weapons = { picture("crestShield", "Shield") }, {}
 	shield[1].level = 2
@@ -408,6 +455,17 @@ function E.BuildGameCrest()
 		if not gameCrest[c[1]] then
 			dropCrest()
 			return
+		end
+	end
+	for _, display in pairs(gameCrest) do
+		for key, slot in pairs(display.slots) do
+			E.watches[key] = slot.watchFrame
+			-- The game may not run scripts here; then the next look notices.
+			pcall(slot.watchFrame.SetScript, slot.watchFrame, "OnShow", function()
+				if look() == "crest" and settings().crestAnimate then
+					E:Animate(AS:GetEcho())
+				end
+			end)
 		end
 	end
 end
@@ -623,3 +681,18 @@ function E:Update(draw)
 	end
 	self.lit = stacks
 end
+
+-- /ptk echo: the last fights' swings, hits and counts, to copy into a report.
+PK:RegisterCommand("echo", function()
+	local out = { ("Toolkit %s, look %s, animate %s, game crest %s, markers %s"):format(PK.version, look(),
+		tostring(settings().crestAnimate), tostring(gameCrest ~= nil), E.trust and "trusted" or
+		(gameShows() and "readable, not trusted yet" or "unreadable")) }
+	local rows = PK.db.procLog or {}
+	for i = #rows, math.max(1, #rows - 4), -1 do
+		local r = rows[i]
+		out[#out + 1] = ("\n--- ours: %s | real: %s | Seal: %s / %s | group: %s | swing: %s\n%s"):format(tostring(r.echoGuess),
+			tostring(r.echoReal), tostring(r.sealGuess), tostring(r.sealReal), tostring(r.group), tostring(r.swingSpeed),
+			tostring(r.trail))
+	end
+	PK.CopyWindow:Show(PK.displayName .. " - Echo", table.concat(out, "\n"))
+end, L["show how your Echo stacks were followed in the last fights (for bug reports)"])

@@ -215,6 +215,7 @@ L["type /reload to save it to disk (wait a second first so the addon-message tes
 
 -- Modules/EchoDisplay.lua
 L["Attack"] = "Attack"
+L["show how your Echo stacks were followed in the last fights (for bug reports)"] = "show how your Echo stacks were followed in the last fights (for bug reports)"
 L["Switch"] = "Switch"
 
 -- Modules/SealTracker.lua

@@ -97,6 +97,7 @@ addon follows Blizzard's rules:
 | `/ptk buffs` | Who is missing your Blessing, and whose runs out within 10 minutes (also on ready checks) |
 | `/ptk sync` | Blessing sync status (what was sent and received, who was heard from), and re-announce yourself |
 | `/ptk export` / `import` | Copy your profile as text / paste one in |
+| `/ptk echo` | How your Echo stacks were followed in the last fights, to copy into a bug report |
 | `/ptk errors` | Show Lua errors the addon caught this session |
 | `/ptk probe`, `/ptk probe combat`, `/ptk show`, `/ptk debug` | Diagnostics (see below) |
 

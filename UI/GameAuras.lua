@@ -363,6 +363,7 @@ function DRESS.frame(button, slot)
 	addStackFrame(button, slot.frameAt, 4)
 end
 
+-- slot.watch adds an empty frame that is visible whenever the picture is.
 -- slot.level puts it above others in the same spot, slot.tint colors it.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
@@ -380,6 +381,10 @@ function DRESS.symbol(button, slot)
 	end
 	if slot.level then
 		host:SetFrameLevel((button:GetFrameLevel() or 1) + slot.level)
+	end
+	if slot.watch then
+		slot.watchFrame = CreateFrame("Frame", nil, host)
+		slot.watchFrame:SetAllPoints()
 	end
 	if slot.text then
 		PK.Theme.Text(host, slot.text, "title", slot.color, "OVERLAY", "OUTLINE"):SetPoint("CENTER")
