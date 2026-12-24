@@ -21,7 +21,9 @@ Protection or Retribution**, with every part switchable per spec.
 - **Seal Tracker:** your active Seal with a draining time bar, which turns red
   in the last 5 seconds in combat. For
   Retribution it also shows your **Echo** stacks as three suns that
-  light up (or the plain icon), in a frame you can move on its own.
+  light up (or the plain icon), in a frame you can move on its own. Text
+  above them says **Switch** at three stacks and **Attack** once you've cast
+  another Seal.
 - **Cooldown HUD:** a row of your spec's cooldowns with swipes that work in
   combat. It ignores the global cooldown, and dispels only show while you're
   in a group. Edit it with `/ptk cd`.
@@ -55,7 +57,7 @@ Forever hides most combat information from addons ("secret values"). This
 addon follows Blizzard's rules:
 
 - **It never reads what it's not allowed to.** It has no combat log, threat
-  meter, enemy tracking or rotation advice.
+  meter or enemy tracking, and no rotation advice beyond the Echo text.
 - **It never automates chat, whispers or raid marks.** "Announce" in the
   Blessing grid only posts when you click it.
 - **Your buffs are hidden in combat,** so the addon keeps what it saw

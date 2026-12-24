@@ -40,7 +40,7 @@ for _, section in ipairs(S.SECTIONS) do
 		assert((opt.get() and true or false) == before, "doesn't go back: " .. opt.label)
 	end
 end
-assert(count == 25, "25 checkboxes, got " .. count)
+assert(count == 26, "26 checkboxes, got " .. count)
 P.Config:GetModuleSettings("BlessingManager").useGreater = false -- greaterSolo turned it on
 P:Fire("PK_SETTINGS_CHANGED")
 

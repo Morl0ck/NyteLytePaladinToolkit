@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Echo text (Ret):** "Switch" above the suns at three Echo stacks, then
+  "Attack" once you've cast another Seal, until your next hit uses the Echo.
+  Can be turned off in the settings (Seals).
 - **New settings page:** the Paladin tab is split into sections (General,
   Buffs, Seals, Cooldowns, Blessings, Tank). Each has everything about that
   feature together: the specs it's on for, its options, its warning sounds

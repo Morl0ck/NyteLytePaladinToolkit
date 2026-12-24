@@ -10,9 +10,11 @@ local _, PK = ...
 --           stacks and a glow at three.
 -- The game draws both (UI/GameAuras.lua), exact in combat. Our own guess
 -- draws the same looks when the game's version isn't available.
--- It only shows state; it never suggests when to twist.
+-- Above them (option echoPrompt): "Switch" at three stacks, then "Attack" once
+-- you cast another Seal, until a hit uses the Echo up.
 
 local AS = PK.AuraService
+local L = PK.L
 local Frames = PK.Frames
 local E = {}
 PK.EchoDisplay = E
@@ -26,9 +28,10 @@ local WIDTH, HEIGHT = STEP_X * (MAX - 1) + SIZE, STEP_Y * (MAX - 1) + SIZE
 local ICON = 30
 local SUNS_GLOW_W, SUNS_GLOW_H, ICON_GLOW = 124, 106, 74
 local TIME_X, TIME_Y = 36, -23
+local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon
-local game, gameGlow
+local game, gameGlow, gamePrompt
 
 local function settings()
 	return PK.Config:GetModuleSettings("SealTracker")
@@ -42,6 +45,12 @@ E.Look = look
 -- Left edge and height of sun i, from the frame's left center.
 local function sunAt(i)
 	return SIZE / 2 + (i - 1) * STEP_X - SUN / 2, (i - (MAX + 1) / 2) * STEP_Y
+end
+
+-- Left edge and height of the text above the look in use, likewise.
+local function promptAt()
+	local suns = look() == "suns"
+	return ((suns and WIDTH or ICON) - PROMPT_W) / 2, (suns and HEIGHT or ICON) / 2 + 17
 end
 
 local function build()
@@ -69,6 +78,11 @@ local function build()
 	guessIcon = Frames:AcquireIcon(root, ICON)
 	guessIcon:SetPoint("LEFT", root, "LEFT")
 	guessIcon:Hide()
+
+	E.promptText = PK.Theme.Text(root, "", "title", "holy", "OVERLAY", "OUTLINE")
+	-- Holds the game's "Switch". Faded, never hidden: allowed in combat.
+	E.promptHost = CreateFrame("Frame", nil, root)
+	E.promptHost:SetAllPoints(root)
 
 	-- The glow at three stacks, breathing. This frame fades, and whatever
 	-- sits on it (the game's glow too) fades along.
@@ -123,6 +137,11 @@ local function buildGame()
 		{ key = "icon", ids = "ECHO", kind = "symbol", size = ICON_GLOW, texture = MEDIA .. "IconGlow", add = true,
 			frameAt = MAX },
 	})
+	-- Also only nice to have: without it "Switch" goes by our own count.
+	gamePrompt = GA:Create(E.promptHost, 14, {
+		{ key = "switch", ids = "ECHO", kind = "symbol", size = PROMPT_W, height = PROMPT_H, text = L["Switch"],
+			color = "holy", frameAt = MAX },
+	})
 end
 
 local function placeGame()
@@ -138,15 +157,18 @@ local function placeGame()
 		gameGlow:Place("suns", suns, root, (WIDTH - SUNS_GLOW_W) / 2)
 		gameGlow:Place("icon", icon, root, (ICON - ICON_GLOW) / 2)
 	end
+	if gamePrompt then
+		gamePrompt:Place("switch", on, root, promptAt())
+	end
 end
 
 local function dropGame()
-	for _, d in pairs({ game or false, gameGlow or false }) do
+	for _, d in pairs({ game or false, gameGlow or false, gamePrompt or false }) do
 		if d then
 			pcall(d.container.Hide, d.container)
 		end
 	end
-	game, gameGlow = nil, nil
+	game, gameGlow, gamePrompt = nil, nil, nil
 end
 
 -- Builds the game's version once and keeps it in step with the options.
@@ -179,6 +201,40 @@ function E:UpdateGame()
 	end)
 end
 
+-- What the stacks ask for: "switch" (full), "attack" (another Seal is up, the
+-- next hit uses them) or nil.
+local function promptFor(echo)
+	if not echo then
+		return nil
+	end
+	local stored, seal = AS.EchoSeal(echo), AS:GetSeal()
+	if AS.twist or (stored and seal and seal.name ~= stored) then
+		return "attack"
+	end
+	return (echo.stacks or 1) >= MAX and "switch" or nil
+end
+
+function E:UpdatePrompt(echo)
+	local on = settings().echoPrompt
+	local prompt = on and promptFor(echo) or nil
+	self.prompt = prompt
+	-- The game's "Switch" knows the real stacks; our own Seal casts end it.
+	self.promptHost:SetAlpha(on and prompt ~= "attack" and 1 or 0)
+	local text = self.promptText
+	local x, y = promptAt()
+	text:ClearAllPoints()
+	text:SetPoint("CENTER", root, "LEFT", x + PROMPT_W / 2, y)
+	if prompt == "attack" then
+		text:SetTextColor(PK.Theme.RGBA("ok"))
+		text:SetText(L["Attack"])
+	elseif prompt == "switch" and not (gamePrompt and self.GameDraws()) then
+		text:SetTextColor(PK.Theme.RGBA("holy"))
+		text:SetText(L["Switch"])
+	else
+		text:SetText("")
+	end
+end
+
 function E:Hide()
 	if root then
 		root:Hide()
@@ -201,6 +257,7 @@ function E:Update(draw)
 	end
 	root:Show()
 	local echo, source = AS:GetEcho()
+	self:UpdatePrompt(echo)
 	-- The empty suns: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
 	local outline = suns and (echo ~= nil or not Frames:IsLocked()

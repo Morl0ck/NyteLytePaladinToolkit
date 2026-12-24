@@ -125,6 +125,7 @@ Presets.moduleSettings = {
 		iconSize = 30,
 		showEcho = true, -- Unsealed Wrath's Echo stacks (Ret), in their own frame
 		echoLook = "suns", -- "suns" (three that light up) or "icon" (the game's icon with a glow)
+		echoPrompt = true, -- "Switch" / "Attack" above the Echo stacks
 		showProcs = true, -- proc stacks next to the Seal: Vengeance, Infusion of Light, Holy Shield
 		warnSeconds = 5, -- in combat, warn this long before the Seal runs out (0 = off)
 		warnSound = false,

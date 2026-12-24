@@ -359,7 +359,7 @@ function DRESS.frame(button, slot)
 	addStackFrame(button, slot.frameAt, 4)
 end
 
--- One picture (slot.texture), from slot.frameAt stacks or, without it,
+-- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
 function DRESS.symbol(button, slot)
 	button:SetSize(slot.size, slot.height or slot.size)
@@ -370,11 +370,15 @@ function DRESS.symbol(button, slot)
 		host:SetStatusBarTexture(WHITE)
 		host:SetStatusBarColor(0, 0, 0, 0)
 	end
-	local t = host:CreateTexture(nil, "ARTWORK")
-	t:SetTexture(slot.texture)
-	t:SetAllPoints()
-	if slot.add then
-		t:SetBlendMode("ADD") -- light, for glows
+	if slot.text then
+		PK.Theme.Text(host, slot.text, "title", slot.color, "OVERLAY", "OUTLINE"):SetPoint("CENTER")
+	else
+		local t = host:CreateTexture(nil, "ARTWORK")
+		t:SetTexture(slot.texture)
+		t:SetAllPoints()
+		if slot.add then
+			t:SetBlendMode("ADD") -- light, for glows
+		end
 	end
 	if slot.frameAt then
 		button:SetApplicationBar(host, { minApplications = slot.frameAt, maxApplications = slot.frameAt + 1 })

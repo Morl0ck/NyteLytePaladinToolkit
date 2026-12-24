@@ -77,6 +77,7 @@ S.SECTIONS = {
 		flag(L["Proc stacks (Vengeance, Infusion of Light, Holy Shield)"], "SealTracker", "showProcs"),
 		flag(L["Holy: Seal reminders (Light on bosses, Wisdom at low mana)"], "SealTracker", "holySealReminders"),
 		flag(L["Echo stacks (Ret)"], "SealTracker", "showEcho"),
+		flag(L["Switch / Attack text above them"], "SealTracker", "echoPrompt", true),
 	} },
 	{ key = "cooldowns", label = L["Cooldowns"], module = "CooldownHUD", frames = { "CooldownHUD" }, options = {
 		flag(L["Two rows at 8+ spells"], "CooldownHUD", "twoRows"),

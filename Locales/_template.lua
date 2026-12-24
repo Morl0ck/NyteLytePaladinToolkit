@@ -213,6 +213,10 @@ L["run the compatibility probe (\"/ptk probe combat\" to capture during combat)"
 L["show the last probe results"] = "show the last probe results"
 L["type /reload to save it to disk (wait a second first so the addon-message test can arrive)."] = "type /reload to save it to disk (wait a second first so the addon-message test can arrive)."
 
+-- Modules/EchoDisplay.lua
+L["Attack"] = "Attack"
+L["Switch"] = "Switch"
+
 -- Modules/SealTracker.lua
 L["Mana"] = "Mana"
 L["No Seal"] = "No Seal"
@@ -351,6 +355,7 @@ L["Show unlearned spells"] = "Show unlearned spells"
 L["Sound alerts"] = "Sound alerts"
 L["Sounds"] = "Sounds"
 L["Spec"] = "Spec"
+L["Switch / Attack text above them"] = "Switch / Attack text above them"
 L["Tank"] = "Tank"
 L["Test"] = "Test"
 L["Time bar"] = "Time bar"
