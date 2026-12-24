@@ -230,3 +230,23 @@ do
 	a[ME] = mine
 	group({}, nil, nil)
 end
+
+-- R11: module off: nothing goes out, not even an answer. On again: it does.
+do
+	local spec = P.SpecProfile:GetSpec()
+	P.Config:SetModuleEnabled("BlessingManager", spec, false)
+	group({})
+	MOCK.party, MOCK.inGroup = { HOLY }, true
+	Roster:Scan()
+	settle()
+	hear("PLPWR", "REQ", "Holy Moly")
+	settle()
+	local quiet = #MOCK.sent
+	P.Config:SetModuleEnabled("BlessingManager", spec, true)
+	Roster:Scan()
+	settle()
+	local talks = #sentTexts("^SELF ")
+	group({})
+	assert(quiet == 0, "R11: silent while off, sent " .. quiet)
+	assert(talks > 0, "R11: talks again once it's on")
+end

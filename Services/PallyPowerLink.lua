@@ -219,7 +219,7 @@ end
 -- Toolkit and hasn't been heard on PallyPower's channel (out of combat only,
 -- through the same careful queue as our own messages).
 function PPL:MaybeRequest()
-	if Compat.InCombat() or not PK.Comm:Channel() or GetTime() - lastReq < REQ_EVERY then
+	if not manager().enabled or Compat.InCombat() or not PK.Comm:Channel() or GetTime() - lastReq < REQ_EVERY then
 		return
 	end
 	for _, m in ipairs(PK.Roster.paladins) do
@@ -288,7 +288,7 @@ end
 -- if unchanged).
 function PPL:SendState(force)
 	local bm = manager()
-	if not bm or not PK.Comm:Channel() or not (force or otherPaladin()) then
+	if not (bm and bm.enabled) or not PK.Comm:Channel() or not (force or otherPaladin()) then
 		return
 	end
 	local id = Compat.UnitGUID("player")

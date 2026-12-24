@@ -38,6 +38,8 @@
   off.
 - Fixed: someone in the group could pose as the raid leader in Blessing sync
   and change your assignments.
+- Fixed: with the Blessing Manager turned off, your Blessings were still sent
+  to PallyPower users.
 
 ## 0.15.0
 
