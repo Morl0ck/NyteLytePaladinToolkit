@@ -25,10 +25,10 @@ ED.gameFailed, ED.gameLook = nil, nil
 ST:UpdateEcho()
 CreateFrame = realCreate
 for _, part in ipairs({ "shield", "wings", "weapon", "glow" }) do
-	assert(holds[ED.parts[part]], "the game's " .. part .. " sits on the frame that moves")
+	assert(holds[ED.parts[part]], "the game's " .. part .. " is on its frame")
 end
 P.GameAuras.IsCertain = function() return true end
-AS.frozen, ED.peak, AS.hitStats.trail = true, nil, nil
+AS.frozen = true
 for n = 0, 3 do -- swings counted, no Echo in the game
 	local copies = {}
 	for i = 1, n do copies[i] = GetTime() + 9 end
@@ -40,7 +40,6 @@ for n = 0, 3 do -- swings counted, no Echo in the game
 		assert(name == "empty" or not t:IsShown(), "our own " .. name .. " stays hidden at a count of " .. n)
 	end
 end
-assert(table.concat(AS.hitStats.trail, " "):find("PLAY weapon", 1, true), "the report says what was played")
 P.GameAuras.IsCertain = realCertain
 
 -- The report for bug hunting: no names of other players in it.
@@ -52,7 +51,6 @@ SlashCmdList.NYTELYTEPALADINTOOLKIT("echo")
 P.CopyWindow.Show = realShow
 assert(shown and shown:find("Echo of Command x3", 1, true) and shown:find("0.0 swing", 1, true), "report")
 
-ED.peak = nil
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(kept, 1, 6)
 P.SpecProfile.GetSpec = realSpec
 ST:Render()

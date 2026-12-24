@@ -157,16 +157,9 @@ local function build()
 			ag:Play()
 		end)
 	end
-	E.BuildMoves()
 end
 
--- Movement. Every piece sits on a frame of ours and only that frame moves, so
--- whatever the game draws on it comes along. The game never tells us the real
--- stacks (not even out of combat, seen 2026-12-24), so when a movement plays
--- goes by our own count, which can be wrong. That's why nothing of ours may be
--- drawn for a movement: without the real piece there is nothing to see.
--- Only scaling and fading, once each: a frame moved up and down with the game's
--- pictures on it didn't come all the way back (the sword left the screen).
+-- One frame per piece, to stack them in order. all > wings, shield, weapon.
 function E.BuildCrestFrames()
 	local base = root:GetFrameLevel() or 1
 	local function frame(parent, level)
@@ -177,86 +170,6 @@ function E.BuildCrestFrames()
 	end
 	local all = frame(root, 1)
 	E.parts = { all = all, wings = frame(all, 2), shield = frame(all, 3), weapon = frame(all, 4) }
-end
-
-local moves = {} -- [name] = animation groups that play together
-
--- One group on a frame from { kind, order, seconds, ... } steps:
--- "Alpha", from, to | "Scale", x, y (from; to 1), height of the point it shrinks to.
-local function group(frame, steps)
-	local ag = frame.CreateAnimationGroup and frame:CreateAnimationGroup()
-	if not ag then
-		return nil
-	end
-	for _, st in ipairs(steps) do
-		local a = ag:CreateAnimation(st[1])
-		a:SetOrder(st[2])
-		a:SetDuration(st[3])
-		a:SetSmoothing(st.smooth or "OUT")
-		if st[1] == "Alpha" then
-			a:SetFromAlpha(st[4])
-			a:SetToAlpha(st[5])
-		else
-			a:SetOrigin("CENTER", 0, st[6] or 0)
-			a:SetScaleFrom(st[4], st[5])
-			a:SetScaleTo(1, 1)
-		end
-	end
-	return ag
-end
-
-local LAND = 0.24 -- seconds until the weapon hits the shield
-
-function E.BuildMoves()
-	local p = E.parts
-	local stamp = group(p.shield, { { "Alpha", 1, 0.2, 0, 1 }, { "Scale", 1, 0.3, 1.55, 1.55 } })
-	moves = {
-		shield = { stamp },
-		stamp = { stamp }, -- the Echo was used and the new Seal's begins
-		wings = { group(p.wings, { { "Alpha", 1, 0.25, 0, 1 }, { "Scale", 1, 0.4, 0.25, 0.7 } }) },
-		weapon = {
-			-- Shrinking toward a point 180 below brings it down 72 pixels.
-			group(p.weapon, { { "Alpha", 1, 0.08, 0, 1 }, { "Scale", 1, LAND, 1.4, 1.4, -180, smooth = "IN" } }),
-			group(p.glow, { { "Alpha", 1, LAND, 0, 0 }, { "Alpha", 2, 0.2, 0, 1 }, { "Scale", 2, 0.45, 0.3, 0.3 } }),
-		},
-	}
-end
-
-function E.Play(name)
-	AS:Trail("PLAY " .. name) -- for /ptk echo
-	for _, ag in pairs(moves[name] or {}) do
-		ag:Stop()
-		ag:Play()
-	end
-end
-
--- Plays what our count newly reached. Each piece arrives once: hits that only
--- renew the stacks, and a guess taken back and made again, stay still.
-local SETTLED = 1.5 -- seconds a lower count must hold before it is believed
-
-function E:Animate(echo)
-	if not (look() == "crest" and settings().crestAnimate) then
-		self.peak = nil
-		return
-	end
-	local t = GetTime()
-	local now = { at = t }
-	now.stacks = echo and math.min(MAX, math.max(1, echo.stacks or 1)) or 0
-	now.seal = echo and AS.EchoSeal(echo) or nil
-	local peak = self.peak
-	if not peak then
-		self.peak = now -- just switched on: nothing arrived
-		return
-	end
-	if now.stacks > 0 and peak.stacks > 0 and peak.seal and now.seal and peak.seal ~= now.seal then
-		E.Play("stamp")
-		self.peak = now
-	elseif now.stacks > peak.stacks then
-		E.Play(({ "shield", "wings", "weapon" })[now.stacks])
-		self.peak = now
-	elseif now.stacks == peak.stacks or t - peak.at > SETTLED then
-		self.peak = now
-	end
 end
 
 -- Is the Echo drawn by the game right now?
@@ -297,9 +210,14 @@ local function dropCrest()
 	gameCrest = nil
 end
 
--- One container per moving piece. On its own, so the other looks don't depend
--- on it: all of it or none.
-function E.BuildGameCrest()
+-- How far the wings rise and the weapon falls into place.
+local RISE, DROP = 26, 72
+
+-- One container per piece. On its own, so the other looks don't depend on it:
+-- all of it or none. With glide, the wings and the weapon hang on bars the game
+-- moves by the real stacks (it never tells us how many there are, not even out
+-- of combat: seen 2026-12-24). The bar is a stack away from its end just before.
+local function buildCrest(glide)
 	local function picture(key, name, from)
 		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from }
 	end
@@ -317,8 +235,21 @@ function E.BuildGameCrest()
 	end
 	local glow = picture("crestGlow", "Glow", MAX)
 	glow.size, glow.add = CREST_GLOW, true
+	local wings = { picture("crestWings", "Wings", 2) }
+	if glide then
+		local rise = { key = "crestWingsGlide", ids = "ECHO", kind = "glide", size = 2, height = RISE * 2, full = 2,
+			y = -RISE }
+		local drop = { key = "crestWeaponGlide", ids = "ECHO", kind = "glide", size = 2, height = DROP * MAX, full = MAX,
+			down = true, y = DROP * MAX / 2 }
+		wings[1].glide = rise
+		table.insert(wings, 1, rise)
+		for _, w in ipairs(weapons) do
+			w.glide = drop
+		end
+		table.insert(weapons, 1, drop)
+	end
 	gameCrest = {}
-	for _, c in ipairs({ { "glow", "glow", 4, { glow } }, { "wings", "wings", 6, { picture("crestWings", "Wings", 2) } },
+	for _, c in ipairs({ { "glow", "glow", 4, { glow } }, { "wings", "wings", 6, wings },
 		{ "shield", "shield", 10, shield }, { "weapon", "weapon", 20, weapons } }) do
 		gameCrest[c[1]] = PK.GameAuras:Create(E.parts[c[2]], c[3], c[4])
 		if not gameCrest[c[1]] then
@@ -326,6 +257,25 @@ function E.BuildGameCrest()
 			return
 		end
 	end
+	gameCrest.shield.glides = glide
+end
+
+function E.BuildGameCrest()
+	dropCrest()
+	local glide = settings().crestAnimate and PK.GameAuras:CanGlide()
+	buildCrest(glide)
+	if glide and not gameCrest then
+		buildCrest(false)
+	end
+	E.crestAnimate = settings().crestAnimate
+end
+
+-- For tests and /ptk echo.
+function E.HasGameCrest()
+	return gameCrest ~= nil
+end
+function E.Glides()
+	return gameCrest ~= nil and gameCrest.shield.glides or false
 end
 
 local function buildGame()
@@ -371,7 +321,8 @@ local function placeGame()
 	for _, display in pairs(gameCrest or {}) do
 		for key, slot in pairs(display.slots) do
 			local weapon = display == gameCrest.weapon
-			display:Place(key, crest and (not weapon or key == "crest" .. E.Weapon()), root, (CREST_W - slot.size) / 2)
+			display:Place(key, crest and (not weapon or slot.kind == "glide" or key == "crest" .. E.Weapon()), root,
+				(CREST_W - slot.size) / 2, slot.y)
 		end
 	end
 	for _, p in ipairs(gamePrompts or {}) do
@@ -399,7 +350,7 @@ function E:UpdateGame()
 	if self.gameFailed then
 		return
 	end
-	local now = tostring(settings().showEcho) .. look() .. (look() == "crest" and E.Weapon() or "")
+	local now = tostring(settings().showEcho) .. look() .. (look() == "crest" and E.Weapon() .. tostring(settings().crestAnimate) or "")
 	if now == self.gameLook then
 		return
 	end
@@ -407,6 +358,8 @@ function E:UpdateGame()
 		local ok, err = pcall(function()
 			if not game then
 				buildGame()
+			elseif look() == "crest" and E.crestAnimate ~= settings().crestAnimate then
+				E.BuildGameCrest()
 			end
 			placeGame()
 		end)
@@ -501,7 +454,6 @@ function E:Update(draw)
 	root:Show()
 	local echo, source = AS:GetEcho()
 	self:UpdatePrompt(echo)
-	self:Animate(echo)
 	-- The empty suns or stone crest: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
 	local outline = echo ~= nil or not Frames:IsLocked() or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath())
@@ -542,8 +494,8 @@ end
 
 -- /ptk echo: the last fights' swings, hits and counts, to copy into a report.
 PK:RegisterCommand("echo", function()
-	local out = { ("Toolkit %s, look %s, animate %s, drawn by the game %s"):format(PK.version, look(),
-		tostring(settings().crestAnimate), tostring(E.GameDraws())) }
+	local out = { ("Toolkit %s, look %s, animate %s, glides %s, drawn by the game %s"):format(PK.version, look(),
+		tostring(settings().crestAnimate), tostring(E.Glides()), tostring(E.GameDraws())) }
 	local rows = PK.db.procLog or {}
 	for i = #rows, math.max(1, #rows - 4), -1 do
 		local r = rows[i]

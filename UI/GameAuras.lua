@@ -363,6 +363,28 @@ function DRESS.frame(button, slot)
 	addStackFrame(button, slot.frameAt, 4)
 end
 
+-- Can the game glide a bar to its new value?
+function GA:CanGlide()
+	return Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut ~= nil or false
+end
+
+-- An invisible upright bar that fills by 1/slot.full per stack.
+-- The game glides it there by the real stacks, so a picture hung on its moving
+-- end (slot.glide of a symbol) moves without anyone counting. slot.down: it
+-- fills from the top.
+function DRESS.glide(button, slot)
+	button:SetSize(slot.size, slot.height)
+	local bar = CreateFrame("StatusBar", nil, button)
+	bar:SetAllPoints()
+	bar:SetOrientation("VERTICAL")
+	bar:SetReverseFill(slot.down and true or false)
+	bar:SetStatusBarTexture(WHITE)
+	bar:SetStatusBarColor(0, 0, 0, 0)
+	slot.fill, slot.fillEnd = bar:GetStatusBarTexture(), slot.down and "BOTTOM" or "TOP"
+	button:SetApplicationBar(bar, { maxApplications = slot.full,
+		interpolation = Enum.StatusBarInterpolation.ExponentialEaseOut })
+end
+
 -- slot.level puts it above others in the same spot, slot.tint colors it.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
@@ -386,7 +408,12 @@ function DRESS.symbol(button, slot)
 	else
 		local t = host:CreateTexture(nil, "ARTWORK")
 		t:SetTexture(slot.texture)
-		t:SetAllPoints()
+		if slot.glide then
+			t:SetSize(slot.size, slot.height or slot.size)
+			t:SetPoint("CENTER", slot.glide.fill, slot.glide.fillEnd)
+		else
+			t:SetAllPoints()
+		end
 		if slot.tint then
 			t:SetVertexColor(unpack(slot.tint))
 		end
