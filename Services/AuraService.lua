@@ -82,6 +82,12 @@ AS.IdsForCategory = idsForCategory
 local unseenSeal
 local UNSEEN_MAX = 1 -- seconds a readable scan may lag behind the cast
 
+-- That Seal, for a swing that lands before the scan.
+local function unseenSealAura()
+	local info = unseenSeal and Compat.GetSpellInfo(unseenSeal.spellID)
+	return info and info.name and { name = info.name, icon = info.iconID, spellID = unseenSeal.spellID } or nil
+end
+
 local function freeze()
 	AS.frozen = true
 	local cast = unseenSeal
@@ -655,7 +661,7 @@ end
 
 -- A short trail of what happened in this fight (Seal presses, hits, crits),
 -- saved with the after-fight check so the order of events can be read back.
-local TRAIL_MAX = 80
+local TRAIL_MAX = 120
 function AS:Trail(entry)
 	local t = self.hitStats.trail
 	if not t then
@@ -690,7 +696,7 @@ function AS:OnTargetHit(physical, crit)
 		result = " (not a swing)"
 		self.earlyHit = now -- unless its swing is reported right after
 	elseif melee then
-		local seal = self:GetSeal()
+		local seal = unseenSealAura() or self:GetSeal()
 		local tw = self.twist
 		if tw and now - tw.at < SWING_GRACE then
 			-- Already in flight when the Seal was cast: the game used the old
@@ -708,6 +714,9 @@ function AS:OnTargetHit(physical, crit)
 			-- (seen 2026-11-27: a physical "hit" 1.3 s after a swap with a
 			-- 3.4 s weapon, and the game's buffs didn't change for it).
 			result = result .. " (too soon for a swing)"
+		elseif self:EchoJustRead(now) then
+			self.lastStoreAt, self.swingOpen = now, false
+			result = result .. " (already on you)"
 		else
 			self.lastStoreAt, self.swingOpen = now, false
 			result = result .. self:StoreEcho(seal, now)
@@ -716,6 +725,12 @@ function AS:OnTargetHit(physical, crit)
 	end
 	self:Trail((physical and "hit" or "holy") .. (crit and " CRIT" or "") .. result)
 	return self:OnCrit(crit, now) or changed
+end
+
+-- Did the last readable scan already show the Echo of this very swing?
+function AS:EchoJustRead(now)
+	local real = not self.echo and self:GetByKey("TWIST_ECHO")
+	return real and (real.expirationTime or 0) - now > ECHO_DURATION - SWING_BEFORE
 end
 
 -- Is `now` too soon after the last stored copy to be another swing? With the
@@ -938,10 +953,13 @@ end)
 -- weapon 0 is the main hand, the only one a Paladin swings.
 PK:RegisterEvent("PLAYER_SWING", AS, function(_, _, _, weapon)
 	local hand = Secrets.SafeNumber(weapon)
-	if not AS.frozen or (hand and hand ~= 0) then
+	if hand and hand ~= 0 then
 		return
 	end
+	-- Also before buffs are hidden: the opening swing starts the fight. (A
+	-- readable scan replaces the count with the real one.)
 	local now = GetTime()
+	AS:Trail("swing")
 	AS.swingAt, AS.swingOpen = now, true
 	local early = AS.earlyHit
 	AS.earlyHit = nil
@@ -953,7 +971,7 @@ end)
 local MISSES = { MISS = true, DODGE = true, PARRY = true }
 
 PK:RegisterEvent("UNIT_COMBAT", AS, function(_, _, unit, action, descriptor, _, school)
-	if not AS.frozen or Compat.IsSecret(unit) or Compat.IsSecret(action) then
+	if Compat.IsSecret(unit) or Compat.IsSecret(action) then
 		return
 	end
 	local crit = not Compat.IsSecret(descriptor) and type(descriptor) == "string"
@@ -961,7 +979,7 @@ PK:RegisterEvent("UNIT_COMBAT", AS, function(_, _, unit, action, descriptor, _, 
 	local physical = not Compat.IsSecret(school) and school == 1
 	-- Infusion of Light: a critical heal (any unit) or a Holy Shock damage
 	-- crit on your target, right after your own Flash of Light / Holy Shock.
-	if crit and (action == "HEAL" or (action == "WOUND" and unit == "target" and not physical)) then
+	if AS.frozen and crit and (action == "HEAL" or (action == "WOUND" and unit == "target" and not physical)) then
 		if AS:OnHealCrit(action == "HEAL") then
 			PK:Fire("PK_AURAS_UPDATED")
 		end
@@ -973,7 +991,7 @@ PK:RegisterEvent("UNIT_COMBAT", AS, function(_, _, unit, action, descriptor, _, 
 	if unit ~= "target" or action ~= "WOUND" then
 		return
 	end
-	if AS:OnTargetHit(physical, crit) then
+	if AS:OnTargetHit(physical, crit and AS.frozen) then
 		PK:Fire("PK_AURAS_UPDATED")
 	end
 end)

@@ -81,6 +81,60 @@ MOCK.advance(3)
 hit()
 assert(stacks() == 2, "by weapon speed")
 
+-- The opening swing starts the fight: it lands before the addon notices that
+-- buffs are hidden, and used to be missing from the count until the end.
+if not MOCK_NO_AURAS then
+	local auras, book = MOCK.auras, MOCK.book
+	MOCK.book = { { name = "Seal of Command", spellID = 20375, itemType = 1 } }
+	for _, b in ipairs(book) do MOCK.book[#MOCK.book + 1] = b end
+	P.SpellRegistry:Refresh()
+	local function calm(extra)
+		MOCK.advance(30)
+		MOCK.combat = false
+		MOCK.auras = { { name = "Seal of Righteousness", spellId = 21084, duration = 30, expirationTime = GetTime() + 28 }, extra }
+		AS:Scan()
+		AS.swingSpeed, AS.lastStoreAt, AS.lastSealCast = 3.4, nil, nil
+		assert(not AS.frozen)
+	end
+	calm()
+	for n = 1, 3 do
+		swing()
+		hit()
+		if n == 1 then
+			MOCK.combat = true
+			MOCK.advance(0.2)
+			AS:Scan()
+			assert(AS.frozen)
+		end
+		assert(stacks() == n, "from the first hit on: " .. n .. ", got " .. stacks())
+		MOCK.advance(3)
+	end
+	assert(AS.EchoSeal((AS:GetEcho())) == "Seal of Righteousness")
+	-- Already seen on you when its hit is reported: not counted twice.
+	calm({ name = "Echo of Righteousness", spellId = 1311704, duration = 15, applications = 1, expirationTime = GetTime() + 44.8 })
+	swing()
+	hit()
+	assert(stacks() == 1, "read and reported: one, got " .. stacks())
+	MOCK.combat = true
+	AS:Scan()
+	MOCK.advance(3)
+	swing()
+	hit()
+	assert(stacks() == 2, "goes on from there, got " .. stacks())
+	-- A Seal cast just before the opening swing.
+	calm()
+	MOCK.fire("UNIT_SPELLCAST_SENT", "player", nil, "c", 20375)
+	MOCK.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 20375)
+	MOCK.advance(0.8)
+	swing()
+	hit()
+	MOCK.combat = true
+	AS:Scan()
+	assert(AS.EchoSeal((AS:GetEcho())) == "Seal of Command" and stacks() == 1, "stored with the new Seal")
+	MOCK.auras, MOCK.book = auras, book
+	P.SpellRegistry:Refresh()
+end
+
 MOCK.combat, MOCK.inGroup = false, party
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, AS.swingSpeed, AS.lastStoreAt = unpack(kept, 1, 7)
 AS.swingAt, AS.lastSealCast = nil, nil

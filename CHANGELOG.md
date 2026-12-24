@@ -14,7 +14,8 @@
   own order per class with "Backup order" in the settings (Blessings), or turn
   it off there.
 - Your Echo stacks are now followed by the game's own swing event in combat, so
-  faster swings and swings that hit as Holy damage are no longer missed.
+  faster swings, swings that hit as Holy damage and the opening swing of a
+  fight are no longer missed.
 - Fixed: Echoes of Seal of Light and Seal of Wisdom weren't shown.
 - Fixed: a Seal cast right as a fight started could be missed. The addon then
   thought the old Seal was still up, and the Echo text said "Attack" after the
