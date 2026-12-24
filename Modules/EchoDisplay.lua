@@ -223,6 +223,7 @@ function E.BuildMoves()
 end
 
 function E.Play(name)
+	AS:Trail("PLAY " .. name) -- for /ptk echo
 	for _, ag in pairs(moves[name] or {}) do
 		ag:Stop()
 		ag:Play()

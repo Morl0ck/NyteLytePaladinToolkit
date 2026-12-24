@@ -28,15 +28,19 @@ for _, part in ipairs({ "shield", "wings", "weapon", "glow" }) do
 	assert(holds[ED.parts[part]], "the game's " .. part .. " sits on the frame that moves")
 end
 P.GameAuras.IsCertain = function() return true end
-AS.frozen, ED.peak = true, nil
+AS.frozen, ED.peak, AS.hitStats.trail = true, nil, nil
 for n = 0, 3 do -- swings counted, no Echo in the game
-	AS.echo = n > 0 and { name = "Echo", sealName = "Seal of Command", copies = { GetTime() + 9 }, stacks = n, duration = 15,
+	local copies = {}
+	for i = 1, n do copies[i] = GetTime() + 9 end
+	AS.echo = n > 0 and { name = "Echo", sealName = "Seal of Command", copies = copies, stacks = n, duration = 15,
 		expirationTime = GetTime() + 9, predicted = true } or nil
 	ST:UpdateEcho()
+	assert(((AS:GetEcho() or {}).stacks or 0) == n, "counted " .. n)
 	for name, t in pairs(ED.crest) do
 		assert(name == "empty" or not t:IsShown(), "our own " .. name .. " stays hidden at a count of " .. n)
 	end
 end
+assert(table.concat(AS.hitStats.trail, " "):find("PLAY weapon", 1, true), "the report says what was played")
 P.GameAuras.IsCertain = realCertain
 
 -- The report for bug hunting: no names of other players in it.
