@@ -165,7 +165,8 @@ end
 -- be read: which movement plays, and when, goes by our own count.
 -- Only scaling and fading, once each: a frame moved up and down with the game's
 -- pictures on it didn't come all the way back (the sword left the screen).
--- all > wings, shield, weapon; flashes: bright copies that fade out.
+-- all > wings, shield, weapon; flashes: bright copies that fade out; drop: the
+-- stand-in that falls while the weapon itself is faded out.
 function E.BuildCrestFrames()
 	local base = root:GetFrameLevel() or 1
 	local function frame(parent, level)
@@ -187,6 +188,58 @@ function E.BuildCrestFrames()
 		f.picture:SetBlendMode("ADD")
 		E.flashes[name] = f
 	end
+	E.BuildDrop()
+end
+
+local LAND, BOUNCE = 0.24, 0.18 -- seconds until the weapon hits the shield, then to rest
+local DROP_FROM, TRAIL = 72, 0.035 -- pixels above; seconds between the copies trailing it
+
+-- Our own pictures only, placed anew each frame from the time since the start:
+-- nothing can add up, however often it plays or gets cut short.
+function E.BuildDrop()
+	E.drop = CreateFrame("Frame", nil, E.parts.all)
+	E.drop:SetAllPoints(root)
+	E.drop:SetFrameLevel((root:GetFrameLevel() or 1) + 35)
+	E.drop.pictures = {}
+	for i = 1, 3 do -- the weapon, then two fading copies of light behind it
+		local t = E.drop:CreateTexture(nil, "ARTWORK", nil, 4 - i)
+		t:SetSize(CREST, CREST)
+		if i > 1 then
+			t:SetBlendMode("ADD")
+			t:SetAlpha(0.6 / i)
+		end
+		t:Hide()
+		E.drop.pictures[i] = t
+	end
+end
+
+local function dropHeight(t)
+	if t < LAND then
+		return DROP_FROM * (1 - (t / LAND) ^ 2) -- faster and faster
+	end
+	return 4 * math.sin(math.pi * math.min(1, (t - LAND) / BOUNCE))
+end
+
+local function startDrop()
+	local elapsed = 0
+	for _, t in ipairs(E.drop.pictures) do
+		t:SetTexture(MEDIA .. "Crest" .. E.Weapon())
+	end
+	E.drop:SetScript("OnUpdate", function(self, dt)
+		elapsed = elapsed + dt
+		for i, t in ipairs(self.pictures) do
+			local at = elapsed - (i - 1) * TRAIL
+			local show = at >= 0 and at < (i == 1 and LAND + BOUNCE + 0.03 or LAND)
+			t:SetShown(show)
+			if show then
+				t:ClearAllPoints()
+				t:SetPoint("CENTER", root, "CENTER", 0, dropHeight(at))
+			end
+		end
+		if elapsed > LAND + BOUNCE + 0.1 then
+			self:SetScript("OnUpdate", nil)
+		end
+	end)
 end
 
 local moves = {} -- [name] = animation groups that play together
@@ -218,8 +271,6 @@ local function group(frame, steps, delay)
 	return ag
 end
 
-local LAND = 0.24 -- seconds until the weapon hits the shield
-
 function E.BuildMoves()
 	local p, f = E.parts, E.flashes
 	local function flash(frame, seconds, to, delay)
@@ -238,8 +289,8 @@ function E.BuildMoves()
 		stamp = { stamp }, -- with a burst, which already flashes
 		wings = { group(p.wings, { { "Alpha", 1, 0.25, 0, 1 }, { "Scale", 1, 0.4, 0.25, 0.7 } }), flash(f.wings, 0.52, 1.08) },
 		weapon = {
-			-- from close up down onto the shield, which gives a little
-			group(p.weapon, { { "Alpha", 1, 0.12, 0, 1 }, { "Scale", 1, LAND, 2.1, 2.1, smooth = "IN" } }),
+			-- out of sight while the stand-in falls; the crest gives a little on impact
+			group(p.weapon, { { "Alpha", 1, LAND + BOUNCE, 0, 0 } }),
 			group(p.all, { { "Scale", 1, 0.2, 1.07, 1.07 } }, LAND),
 			group(p.glow, { { "Alpha", 1, LAND, 0, 0 }, { "Alpha", 2, 0.2, 0, 1 }, { "Scale", 2, 0.45, 0.3, 0.3 } }),
 			flash(f.weapon, 0.46, 1.12, LAND),
@@ -255,6 +306,9 @@ function E.Play(name)
 	for _, ag in pairs(moves[name] or {}) do
 		ag:Stop()
 		ag:Play()
+	end
+	if name == "weapon" and next(moves.weapon or {}) then
+		startDrop()
 	end
 end
 

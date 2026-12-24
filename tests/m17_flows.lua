@@ -74,10 +74,42 @@ for _, name in ipairs({ "shield", "stamp", "wings", "weapon", "bump", "spent1", 
 	ED.Play(name)
 	assert(plays > before, name .. " plays")
 end
+-- The weapon falls as a stand-in of ours; its place comes from the time alone.
+do
+	assert(ED.drop, "a stand-in falls")
+	local weapon, y, x = ED.drop.pictures[1]
+	weapon.SetPoint = function(_, point, _, _, px, py) assert(point == "CENTER") x, y = px, py end
+	local function step(dt)
+		local fn = ED.drop:GetScript("OnUpdate")
+		if fn then fn(ED.drop, dt) end
+		return fn ~= nil
+	end
+	ED.Play("weapon")
+	step(0.001)
+	local high = y
+	assert(high > 50 and weapon:IsShown(), "starts high above: " .. tostring(high))
+	step(0.12)
+	assert(y < high and y > 5, "on its way down: " .. y)
+	step(0.12)
+	assert(y >= 0 and y < 5, "lands: " .. y)
+	step(0.5)
+	assert(not weapon:IsShown() and not step(0.1), "then the real one takes over and nothing keeps running")
+	for _ = 1, 300 do -- a long fight, uneven frames, some cut short by the next one
+		ED.Play("weapon")
+		for i = 1, 9 do step(0.013 * i) end
+		ED.Play("weapon")
+		step(0.05)
+		step(0.19)
+		assert(x == 0 and y >= 0 and y < 5, "always lands in the same spot: " .. x .. ", " .. y)
+	end
+	step(1)
+	for _, t in ipairs(ED.drop.pictures) do assert(not t:IsShown(), "no trail left behind") end
+end
 for _, f in pairs(ED.parts) do f.CreateAnimationGroup = nil end
 for _, f in pairs(ED.flashes) do f.CreateAnimationGroup = nil end
 ED.BuildMoves()
 ED.Play("weapon") -- a client without animations: nothing happens
+assert(not ED.drop:GetScript("OnUpdate"), "no stand-in either: the real one isn't hidden")
 
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(kept, 1, 6)
 P.SpecProfile.GetSpec = realSpec
