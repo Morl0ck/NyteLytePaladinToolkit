@@ -129,10 +129,11 @@ def box(x0, y0, x1, y1, c=0.0):
 
 def shaft(trim):
     out = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    out.alpha_composite(relief(mask(box(-.05, -.66, .05, .30, .015)), **trim))
-    for y in (-.50, -.36, -.22):
+    end = -.40 if flipped else -.66                          # upside down, only the pommel shows above the shield
+    out.alpha_composite(relief(mask(box(-.05, end, .05, .30, .015)), **trim))
+    for y in (-.32,) if flipped else (-.50, -.36, -.22):
         out.alpha_composite(relief(mask(box(-.066, y, .066, y + .035, .012)), **trim))         # grip
-    out.alpha_composite(relief(mask([(0, -.80), (.085, -.70), (0, -.60), (-.085, -.70)]), **trim))
+    out.alpha_composite(relief(mask([(0, end - .14), (.085, end - .04), (0, end + .06), (-.085, end - .04)]), **trim))
     if flipped:                                                            # hides the arms of the shield's cross
         out.alpha_composite(relief(mask(box(-.125, -.235, .125, -.105, .04)), **trim))
         out.alpha_composite(relief(mask([(0, -.12), (.05, -.17), (0, -.22), (-.05, -.17)]), **STEEL))
