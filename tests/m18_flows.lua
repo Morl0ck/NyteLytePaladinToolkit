@@ -70,6 +70,24 @@ MOCK.advance(0.2)
 hit()
 assert(stacks() == 1, "seen twice, counted once: " .. stacks())
 
+-- Right on your swing it needs no hit report (seen 2026-12-24: a real swap at
+-- 107.8 s was undone, and the count stayed one behind).
+fight()
+swing()
+MOCK.fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = { 1 } })
+MOCK.advance(1.1)
+MOCK.runTimers()
+assert(stacks() == 1, "kept without a hit report, got " .. stacks())
+-- Later than that it does: other buffs change too.
+MOCK.advance(3)
+swing()
+MOCK.advance(0.5)
+MOCK.fire("UNIT_AURA", "player", { updatedAuraInstanceIDs = { 1 } })
+assert(stacks() == 2)
+MOCK.advance(1.1)
+MOCK.runTimers()
+assert(stacks() == 1, "no hit followed: taken back, got " .. stacks())
+
 -- Clients without the event keep the old way.
 fight()
 AS.swingAt = nil

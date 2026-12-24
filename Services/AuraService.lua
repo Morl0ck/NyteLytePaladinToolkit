@@ -425,9 +425,11 @@ local CONFIRM_WINDOW = 1.0
 -- Shows an Echo change from a buff update right away, and takes it back if
 -- no hit on your target confirms it.
 -- (Swings often arrive as Holy damage at the same moment as the buff change,
--- sometimes just before it: seen 2026-12-15, five real Echoes undone.)
+-- sometimes just before it: seen 2026-12-15, five real Echoes undone. Right on
+-- your own swing the game may report no hit at all: seen 2026-12-24.)
 local function provisional(now, store)
-	if AS.lastTargetHit and now - AS.lastTargetHit <= CAST_AURA_WINDOW then
+	if (AS.lastTargetHit and now - AS.lastTargetHit <= CAST_AURA_WINDOW)
+		or (AS.swingAt and now - AS.swingAt <= CAST_AURA_WINDOW) then
 		return store()
 	end
 	local undo = { at = now, echo = AS.echo, lastStoreAt = AS.lastStoreAt, twist = AS.twist, swingOpen = AS.swingOpen }
