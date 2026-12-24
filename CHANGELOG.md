@@ -26,6 +26,8 @@
   send them the wrong one.
 - Fixed: Blessing sync messages the game refused for being sent too fast were
   lost; now they are sent again.
+- Fixed: Blessing sync resent assignments of paladins from old groups every
+  time someone asked.
 
 ## 0.15.0
 

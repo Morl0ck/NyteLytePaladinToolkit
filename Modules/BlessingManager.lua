@@ -531,13 +531,17 @@ function M:OnMessage(text, sender, raw)
 		end
 	elseif msg.type == "REQ" then
 		-- Introduce ourselves (so they can trust our rows), then send every
-		-- row we authored (our own, plus others' if we're the leader).
+		-- row we authored for this group (our own, plus others' if we're the
+		-- leader). A second later: they may have joined just now, and the
+		-- roster scan has to see them first.
 		self:SendHello(false)
-		for id, row in pairs(assignments()) do
-			if row.by == me() then
-				Comm:Send(B.EncodeRow(id, row), "ROW:" .. id)
+		PK:Throttle("BlessingRows", 1, function()
+			for id, row in pairs(assignments()) do
+				if row.by == me() and Roster:Find(id) then
+					Comm:Send(B.EncodeRow(id, row), "ROW:" .. id)
+				end
 			end
-		end
+		end)
 	end
 end
 

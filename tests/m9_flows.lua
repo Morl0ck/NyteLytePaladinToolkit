@@ -113,3 +113,24 @@ do
 	local out = sentTexts("^ROW|")
 	assert(#out == 2 and out[1] == "ROW|first" and out[2] == "ROW|second" and Comm:Pending() == 0, "R4: both sent, in order")
 end
+
+-- R5: rows of paladins from old groups stay home; the group's rows go out.
+do
+	group({ HOLY })
+	local a = P.profile.blessing.assignments
+	local savedHM = a[HM]
+	a["Player-1-OLDFRIEND"] = { classes = { MAGE = "BLESSING_MIGHT" }, overrides = {}, seq = 1, ts = 1, by = ME }
+	a[HM] = { classes = { MAGE = "BLESSING_WISDOM" }, overrides = {}, seq = 1, ts = 1, by = ME }
+	hear("NLPT", "REQ", "Holy Moly")
+	settle()
+	assert(#sentTexts("OLDFRIEND") == 0, "R5: no row for someone who isn't here")
+	assert(#sentTexts("^ROW|.*HOLYMOLY") == 1, "R5: the group's row is sent")
+	-- A paladin who has just joined asks before our next scan.
+	Roster.members, Roster.paladins = { Roster.members[1] }, { Roster.paladins[1] }
+	MOCK.sent = {}
+	MOCK.fire("GROUP_ROSTER_UPDATE")
+	hear("NLPT", "REQ", "Holy Moly")
+	settle()
+	assert(#sentTexts("^ROW|.*HOLYMOLY") == 1, "R5: also to someone who just joined")
+	a["Player-1-OLDFRIEND"], a[HM] = nil, savedHM
+end
