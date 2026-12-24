@@ -56,9 +56,11 @@ S.list = {
 	-- Self buffs and procs
 	{ key = "RIGHTEOUS_FURY", names = { "Righteous Fury" }, category = "selfBuff", ids = { 25780 } },
 	-- Twist of Light's buff is "Echo of <Seal>" (seen 2026-11-26: Echo of Command
-	-- 1311703, Echo of Righteousness 1311704; 15 s, up to 3 stacks).
-	{ key = "TWIST_ECHO", names = { "Echo of Command", "Echo of Righteousness", "Echo of Justice", "Echo of Fury", "Echo" },
-		category = "proc", spec = "ret", ids = { 1311703, 1311704 } },
+	-- 1311703, Echo of Righteousness 1311704; 15 s, up to 3 stacks;
+	-- 2026-12-24: Echo of Light 1328198, Echo of Wisdom 1328206).
+	{ key = "TWIST_ECHO", names = { "Echo of Command", "Echo of Righteousness", "Echo of Justice", "Echo of Fury", "Echo of Light",
+		"Echo of Wisdom", "Echo" },
+		category = "proc", spec = "ret", ids = { 1311701, 1311703, 1311704, 1311705, 1328198, 1328206 } },
 	-- Ret proc (seen 2026-11-26): spell 20050, 30 s, up to 5 stacks. Not shown yet:
 	-- Forever blocks every aura read in combat.
 	{ key = "VENGEANCE", names = { "Vengeance" }, category = "proc", spec = "ret", ids = { 20050 } },

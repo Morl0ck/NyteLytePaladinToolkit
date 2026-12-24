@@ -40,9 +40,10 @@ local root, pulse, guessIcon
 local game, gameGlow, gameCrest
 local gamePrompts -- { { seal, word, host, display }, ... } (nil: our own text)
 -- The Echo buff each Seal leaves.
-local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705 }
+local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705,
+	SEAL_LIGHT = 1328198, SEAL_WISDOM = 1328206 }
 local TINT = { SEAL_FURY = { 0.90, 0.18, 0.22 }, SEAL_COMMAND = { 1, 0.42, 0.12 }, SEAL_RIGHTEOUSNESS = { 1, 0.84, 0.30 },
-	SEAL_JUSTICE = { 0.30, 0.55, 1 } }
+	SEAL_JUSTICE = { 0.30, 0.55, 1 }, SEAL_LIGHT = { 1, 1, 0.94 }, SEAL_WISDOM = { 0.20, 0.85, 0.75 } }
 local WEAPONS = { hammer = "Hammer", axe = "Axe", sword = "Sword" }
 
 local function settings()

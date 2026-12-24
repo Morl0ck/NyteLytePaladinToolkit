@@ -94,6 +94,9 @@ if not MOCK_NO_AURAS then
 	assert(reads(1311703, 1) == "crestField_SEAL_COMMAND crestShield", reads(1311703, 1))
 	assert(reads(1311704, 2) == "crestField_SEAL_RIGHTEOUSNESS crestShield crestWings", reads(1311704, 2))
 	assert(reads(1311703, 3) == "crestAxe crestField_SEAL_COMMAND crestGlow crestShield crestWings", reads(1311703, 3))
+	-- Read from real buffs on 2026-12-24.
+	assert(reads(1328198, 1) == "crestField_SEAL_LIGHT crestShield", "Echo of Light: " .. reads(1328198, 1))
+	assert(reads(1328206, 2) == "crestField_SEAL_WISDOM crestShield crestWings", "Echo of Wisdom: " .. reads(1328206, 2))
 	s.crestDown = true
 	ST:UpdateEcho()
 	assert(reads(1311703, 3):find("crestAxeDown ", 1, true) and not reads(1311703, 3):find("crestAxe ", 1, true), "flipped live")
@@ -106,3 +109,9 @@ AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(ke
 s.crestWeapon, s.crestDown = "hammer", false
 P.SpecProfile.GetSpec = realSpec
 ST:Render()
+-- Read out of combat, whatever the client's language.
+for _, id in ipairs({ 1328198, 1328206 }) do
+	AS.auras = { { name = "?", spellID = id, stacks = 2, duration = 15, expirationTime = GetTime() + 9 } }
+	assert(AS:GetByKey("TWIST_ECHO"), "known as an Echo: " .. id)
+end
+AS:Scan()

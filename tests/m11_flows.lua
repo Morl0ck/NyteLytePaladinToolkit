@@ -90,6 +90,10 @@ if not MOCK_NO_AURAS then
 	cast(RIGHTEOUS, 21084)
 	ST:UpdateEcho()
 	assert(reads(ECHO_RIGHTEOUS, 3) == "Switch" and reads(ECHO_COMMAND, 1) == "Attack", "follows your Seal")
+	cast("Seal of Light", 20165)
+	ST:UpdateEcho()
+	assert(reads(1328198, 3) == "Switch" and reads(1328206, 2) == "Attack" and reads(ECHO_COMMAND, 3) == "Attack",
+		"Light and Wisdom leave Echoes too")
 	AS.predictedSeal = nil
 	ST:UpdateEcho()
 	assert(reads(ECHO_COMMAND, 3) == "Switch", "no Seal up: time to cast one")

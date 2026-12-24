@@ -21,7 +21,8 @@ K = N * 0.40                # one unit; the crest is about 2 wide and 1.35 high
 PX = N / 128                # one pixel in the game (drawn 128 wide)
 
 # Seal colors, as in Modules/EchoDisplay.lua (preview only).
-TINT = {"Command": (255, 107, 31), "Righteousness": (255, 214, 77), "Justice": (77, 140, 255), "Fury": (230, 46, 56)}
+TINT = {"Command": (255, 107, 31), "Righteousness": (255, 214, 77), "Justice": (77, 140, 255), "Fury": (230, 46, 56),
+        "Light": (255, 255, 240), "Wisdom": (51, 217, 191)}
 
 
 def p(x, y):

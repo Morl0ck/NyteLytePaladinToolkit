@@ -24,9 +24,9 @@ local GA = {}
 PK.GameAuras = GA
 
 -- IDs known from the game. Echo: one per Seal (Fury, Command, Righteousness,
--- Justice).
+-- Justice, Light, Wisdom).
 local KNOWN = {
-	ECHO = { 1311701, 1311703, 1311704, 1311705 },
+	ECHO = { 1311701, 1311703, 1311704, 1311705, 1328198, 1328206 },
 	VENGEANCE = { 20050 },
 	-- The talent, then the buff as read in game (2026-12-15).
 	INFUSION_OF_LIGHT = { 426065, 437063 },
@@ -48,7 +48,7 @@ local RANGES = { { 19000, 33000 }, { 425000, 440000 }, { 1300000, 1335000 } }
 -- Spell name calls can be slow on this client: at most this many
 -- milliseconds (or IDs, without a clock) per frame.
 -- Raise when a key is added to KNOWN: searches again on this game build.
-local SEARCH_VERSION = 2
+local SEARCH_VERSION = 3
 local MS_PER_STEP, IDS_PER_STEP = 2, 1500
 
 -- Changes while the game allows them --------------------------------------------------
