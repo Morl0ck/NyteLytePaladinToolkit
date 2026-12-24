@@ -243,6 +243,13 @@ L["Oath of Light is on %s%s, %s left. Tank: %s."] = "Oath of Light is on %s%s, %
 L["Oath of Light isn't learned on this character (it's a Holy talent)."] = "Oath of Light isn't learned on this character (it's a Holy talent)."
 L["show who has your Oath of Light"] = "show who has your Oath of Light"
 
+-- UI/BackupOrder.lua
+L["Backup order"] = "Backup order"
+L["Built-in order"] = "Built-in order"
+L["Click: try it earlier. Right-click: leave it out."] = "Click: try it earlier. Right-click: leave it out."
+L["Left out. Click to use it."] = "Left out. Click to use it."
+L["When another paladin already gave your Blessing, the first one here that you know and nobody else gave is used."] = "When another paladin already gave your Blessing, the first one here that you know and nobody else gave is used."
+
 -- UI/BlessingGrid.lua
 L["%d other paladin(s) syncing"] = "%d other paladin(s) syncing"
 L["(no addon)"] = "(no addon)"

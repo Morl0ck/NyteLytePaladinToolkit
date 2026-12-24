@@ -98,6 +98,9 @@ local function cycle(list, current, step)
 	return list[index]
 end
 
+-- For UI/BackupOrder.lua.
+Grid.CLASS_NAMES, Grid.SpellIcon, Grid.SpellName = CLASS_NAMES, spellIcon, spellName
+
 local Grid_OpenExceptions -- defined below
 
 local function onCellClick(cell, mouseButton)

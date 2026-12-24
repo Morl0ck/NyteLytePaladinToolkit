@@ -4,8 +4,9 @@
 
 - **Backup Blessing:** when another paladin already gave someone the Blessing
   you're assigned, the buff button gives the next best one for their class
-  instead of overwriting it, or leaves them alone if there is none. Can be
-  turned off in the settings (Blessings).
+  instead of overwriting it, or leaves them alone if there is none. Set your
+  own order per class with "Backup order" in the settings (Blessings), or turn
+  it off there.
 
 ## 0.16.0
 

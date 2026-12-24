@@ -95,7 +95,8 @@ function Config.BuildDefaults()
 		},
 		moduleSettings = deepCopy(Presets.moduleSettings),
 		-- assignments: { [paladin] = row } (see Logic/Blessings.lua)
-		blessing = { assignments = {}, autoSuggest = true, refreshMinutes = 5 },
+		-- backupOrder: { [CLASS] = { blessing keys } }, only for changed classes
+		blessing = { assignments = {}, autoSuggest = true, refreshMinutes = 5, backupOrder = {} },
 	}
 end
 

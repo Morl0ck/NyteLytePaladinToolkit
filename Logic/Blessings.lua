@@ -398,10 +398,27 @@ function B.AssignedFor(assignments, paladin, class, target)
 	return row.classes and row.classes[class] or nil
 end
 
--- The next best Blessing for a class: the first of its priority list that is in
+-- The order backups are tried in for a class (a new list): the player's own
+-- (custom[class], see UI/BackupOrder.lua) or the priority list.
+function B.BackupOrder(custom, class)
+	local own = type(custom) == "table" and custom[class]
+	local allowed, out = {}, {}
+	for _, key in ipairs(B.ASSIGNABLE) do
+		allowed[key] = true
+	end
+	for _, key in ipairs(type(own) == "table" and own or B.PRIORITY[class] or {}) do
+		if allowed[key] then
+			allowed[key] = nil -- once each
+			out[#out + 1] = key
+		end
+	end
+	return out
+end
+
+-- The next best Blessing for a class: the first in its backup order that is in
 -- `known` and not in `taken`, or nil. Tanks don't get Salvation.
-function B.Backup(class, taken, known, isTank)
-	for _, key in ipairs(B.PRIORITY[class] or {}) do
+function B.Backup(class, taken, known, isTank, custom)
+	for _, key in ipairs(B.BackupOrder(custom, class)) do
 		if known[key] and not taken[key] and not (isTank and key == "BLESSING_SALVATION") then
 			return key
 		end

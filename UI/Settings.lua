@@ -402,6 +402,8 @@ end
 function EXTRA.blessings(c, parent)
 	c.buttons(PK.NC:CreateButton(parent, L["Blessing assignments"], function()
 		PK.BlessingGrid:Toggle()
+	end, 200), PK.NC:CreateButton(parent, L["Backup order"], function()
+		PK.BackupOrder:Toggle()
 	end, 200))
 end
 

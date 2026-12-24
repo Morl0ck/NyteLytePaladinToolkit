@@ -49,6 +49,7 @@ UI\Frames.lua
 UI\GameAuras.lua
 UI\Settings.lua
 UI\BlessingGrid.lua
+UI\BackupOrder.lua
 Modules\Diagnostics.lua
 Modules\BuffSentinel.lua
 Modules\EchoDisplay.lua

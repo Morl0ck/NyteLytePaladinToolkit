@@ -763,7 +763,7 @@ function M:KeyFor(m, eff)
 			taken[theirs] = true
 		end
 	end
-	return B.Backup(m.class, taken, (self:KnownSets()), m.role == "TANK"), true
+	return B.Backup(m.class, taken, (self:KnownSets()), m.role == "TANK", PK.profile.blessing.backupOrder), true
 end
 
 -- Group members you could Bless, with range/usability for the buff button.
