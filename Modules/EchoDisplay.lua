@@ -37,7 +37,8 @@ local CREST_TIME_X, CREST_TIME_Y = 84, -38
 local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon
-local game, gameGlow, gameCrest
+local game, gameGlow
+local gameCrest -- { wings, shield, weapon, glow = display } (nil: our own guess)
 local gamePrompts -- { { seal, word, host, display }, ... } (nil: our own text)
 -- The Echo buff each Seal leaves.
 local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705,
@@ -98,9 +99,11 @@ local function build()
 			root[kind][i] = t
 		end
 	end
+	E.BuildCrestFrames()
 	E.crest = {}
+	local on = { empty = "all", wings = "wings", field = "shield", shield = "shield", weapon = "float" }
 	for i, part in ipairs({ "empty", "wings", "field", "shield", "weapon" }) do
-		local t = root:CreateTexture(nil, "ARTWORK", nil, i)
+		local t = E.parts[on[part]]:CreateTexture(nil, "ARTWORK", nil, i)
 		if part ~= "weapon" then
 			t:SetTexture(MEDIA .. "Crest" .. part:sub(1, 1):upper() .. part:sub(2))
 		end
@@ -132,7 +135,9 @@ local function build()
 	pulse.icon = pulse:CreateTexture(nil, "BACKGROUND")
 	pulse.icon:SetTexture(MEDIA .. "IconGlow")
 	pulse.icon:SetSize(ICON_GLOW, ICON_GLOW)
-	pulse.crest = pulse:CreateTexture(nil, "BACKGROUND")
+	E.parts.glow = CreateFrame("Frame", nil, pulse)
+	E.parts.glow:SetAllPoints(root)
+	pulse.crest = E.parts.glow:CreateTexture(nil, "BACKGROUND")
 	pulse.crest:SetTexture(MEDIA .. "CrestGlow")
 	pulse.crest:SetSize(CREST_GLOW, CREST_GLOW)
 	for _, t in ipairs({ pulse.suns, pulse.icon, pulse.crest }) do
@@ -150,7 +155,154 @@ local function build()
 		ag:Play()
 		pulse:SetScript("OnShow", function() -- a hidden frame's animation stops
 			ag:Play()
+			E.floats = nil -- the weapon's too: E:Animate starts it again
 		end)
+	end
+	E.BuildMoves()
+end
+
+-- Movement. Every piece sits on a frame of ours and only that frame moves, so
+-- whatever the game draws on it comes along. In combat the real stacks can't
+-- be read: which movement plays, and when, goes by our own count.
+-- all > wings, shield, weapon > float; flashes: bright copies that fade out.
+function E.BuildCrestFrames()
+	local base = root:GetFrameLevel() or 1
+	local function frame(parent, level)
+		local f = CreateFrame("Frame", nil, parent)
+		f:SetAllPoints(root)
+		f:SetFrameLevel(base + level)
+		return f
+	end
+	local all = frame(root, 1)
+	E.parts = { all = all, wings = frame(all, 2), shield = frame(all, 3), weapon = frame(all, 4) }
+	E.parts.float = frame(E.parts.weapon, 5)
+	E.flashes = {}
+	for name, picture in pairs({ shield = "CrestShield", wings = "CrestWings", weapon = "CrestHammer" }) do
+		local f = frame(all, 40)
+		f:SetAlpha(0) -- only seen while it moves
+		f.picture = f:CreateTexture(nil, "ARTWORK")
+		f.picture:SetTexture(MEDIA .. picture)
+		f.picture:SetSize(CREST, CREST)
+		f.picture:SetPoint("CENTER")
+		f.picture:SetBlendMode("ADD")
+		E.flashes[name] = f
+	end
+end
+
+local moves = {} -- [name] = animation groups that play together
+
+-- One group on a frame from { kind, order, seconds, ... } steps:
+-- "Alpha", from, to | "Scale", x, y (to x2, y2, default 1) | "Translation", up.
+local function group(frame, steps, delay)
+	local ag = frame.CreateAnimationGroup and frame:CreateAnimationGroup()
+	if not ag then
+		return nil
+	end
+	for _, st in ipairs(steps) do
+		local a = ag:CreateAnimation(st[1])
+		a:SetOrder(st[2])
+		a:SetDuration(st[3])
+		a:SetSmoothing(st.smooth or "OUT")
+		if delay and st[2] == 1 then
+			a:SetStartDelay(delay)
+		end
+		if st[1] == "Alpha" then
+			a:SetFromAlpha(st[4])
+			a:SetToAlpha(st[5])
+		elseif st[1] == "Scale" then
+			a:SetOrigin("CENTER", 0, 0)
+			a:SetScaleFrom(st[4], st[5])
+			a:SetScaleTo(st[6] or 1, st[7] or 1)
+		else
+			a:SetOffset(0, st[4])
+		end
+	end
+	return ag
+end
+
+local LAND = 0.24 -- seconds until the weapon hits the shield
+
+function E.BuildMoves()
+	local p, f = E.parts, E.flashes
+	local function flash(frame, seconds, to, delay)
+		return group(frame, { { "Alpha", 1, seconds, 0.95, 0 }, { "Scale", 1, seconds, 1, 1, to, to } }, delay)
+	end
+	local function burst(...)
+		local out = {}
+		for i = 1, select("#", ...) do
+			out[i] = flash(select(i, ...), 0.52, 1.65)
+		end
+		return out
+	end
+	local stamp = group(p.shield, { { "Alpha", 1, 0.2, 0, 1 }, { "Scale", 1, 0.3, 1.55, 1.55 } })
+	moves = {
+		shield = { stamp, flash(f.shield, 0.46, 1.12) },
+		stamp = { stamp }, -- with a burst, which already flashes
+		wings = { group(p.wings, { { "Alpha", 1, 0.25, 0, 1 }, { "Scale", 1, 0.4, 0.25, 0.7 } }), flash(f.wings, 0.52, 1.08) },
+		weapon = {
+			-- up in no time, down fast, a small bounce
+			group(p.weapon, { { "Translation", 1, 0.001, 54 }, { "Alpha", 1, 0.001, 0, 0 }, { "Alpha", 2, 0.15, 0, 1 },
+				{ "Translation", 2, LAND, -54, smooth = "IN" }, { "Translation", 3, 0.09, 4 }, { "Translation", 4, 0.09, -4, smooth = "IN" } }),
+			group(p.all, { { "Translation", 1, 0.06, -4 }, { "Translation", 2, 0.08, 5 }, { "Translation", 3, 0.08, -1 } }, LAND),
+			group(p.glow, { { "Alpha", 1, LAND, 0, 0 }, { "Alpha", 2, 0.2, 0, 1 }, { "Scale", 2, 0.45, 0.3, 0.3 } }),
+			flash(f.weapon, 0.46, 1.12, LAND),
+		},
+		bump = { group(p.weapon, { { "Scale", 1, 0.26, 1.08, 1.08 } }) },
+		spent1 = burst(f.shield),
+		spent2 = burst(f.shield, f.wings),
+		spent3 = burst(f.shield, f.wings, f.weapon),
+	}
+	-- At rest the weapon floats a little.
+	local float = p.float.CreateAnimationGroup and p.float:CreateAnimationGroup()
+	if float then
+		float:SetLooping("BOUNCE")
+		local a = float:CreateAnimation("Translation")
+		a:SetOffset(0, 2)
+		a:SetDuration(1.5)
+		a:SetSmoothing("IN_OUT")
+		E.floating = float
+	end
+end
+
+function E.Play(name)
+	for _, ag in pairs(moves[name] or {}) do
+		ag:Stop()
+		ag:Play()
+	end
+end
+
+-- What changed since the last look at our count?
+function E:Animate(echo)
+	local last = self.last
+	local now = { stacks = echo and math.max(1, echo.stacks or 1) or 0, seal = AS.EchoSeal(echo),
+		ends = echo and echo.expirationTime or 0 }
+	local on = look() == "crest" and settings().crestAnimate
+	self.last = on and now or nil
+	if self.floating and on ~= self.floats then
+		self.floats = on
+		self.floating:Stop()
+		if on then
+			self.floating:Play()
+		end
+	end
+	if not (on and last) or now.stacks == 0 then
+		return
+	end
+	if last.stacks > 0 and last.seal and now.seal and last.seal ~= now.seal then
+		self.flashes.weapon.picture:SetTexture(MEDIA .. "Crest" .. E.Weapon())
+		E.Play("spent" .. math.min(last.stacks, MAX))
+		E.Play("stamp")
+	elseif now.stacks > last.stacks then
+		if now.stacks >= MAX then
+			self.flashes.weapon.picture:SetTexture(MEDIA .. "Crest" .. E.Weapon())
+			E.Play("weapon")
+		elseif now.stacks == 2 then
+			E.Play("wings")
+		else
+			E.Play("shield")
+		end
+	elseif now.stacks >= MAX and now.ends > last.ends + 0.5 then
+		E.Play("bump")
 	end
 end
 
@@ -184,6 +336,45 @@ function E.BuildPrompts()
 	end
 end
 
+-- Hides and forgets the game's crest.
+local function dropCrest()
+	for _, d in pairs(gameCrest or {}) do
+		pcall(d.container.Hide, d.container)
+	end
+	gameCrest = nil
+end
+
+-- One container per moving piece. On its own, so the other looks don't depend
+-- on it: all of it or none.
+function E.BuildGameCrest()
+	local function picture(key, name, from)
+		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from }
+	end
+	local shield, weapons = { picture("crestShield", "Shield") }, {}
+	shield[1].level = 2
+	for seal, id in pairs(ECHO_OF) do
+		local field = picture("crestField_" .. seal, "Field")
+		field.ids, field.tint, field.level = { [id] = true }, TINT[seal], 1
+		shield[#shield + 1] = field
+	end
+	for _, name in pairs(WEAPONS) do
+		for _, way in ipairs({ "", "Down" }) do
+			weapons[#weapons + 1] = picture("crest" .. name .. way, name .. way, MAX)
+		end
+	end
+	local glow = picture("crestGlow", "Glow", MAX)
+	glow.size, glow.add = CREST_GLOW, true
+	gameCrest = {}
+	for _, c in ipairs({ { "glow", "glow", 4, { glow } }, { "wings", "wings", 6, { picture("crestWings", "Wings", 2) } },
+		{ "shield", "shield", 10, shield }, { "weapon", "float", 20, weapons } }) do
+		gameCrest[c[1]] = PK.GameAuras:Create(E.parts[c[2]], c[3], c[4])
+		if not gameCrest[c[1]] then
+			dropCrest()
+			return
+		end
+	end
+end
+
 local function buildGame()
 	local GA = PK.GameAuras
 	game = GA:Create(root, 12, {
@@ -202,26 +393,9 @@ local function buildGame()
 			texture = MEDIA .. "Glow", add = true, frameAt = MAX },
 		{ key = "icon", ids = "ECHO", kind = "symbol", size = ICON_GLOW, texture = MEDIA .. "IconGlow", add = true,
 			frameAt = MAX },
-		{ key = "crestGlow", ids = "ECHO", kind = "symbol", size = CREST_GLOW, texture = MEDIA .. "CrestGlow", add = true,
-			frameAt = MAX },
 	})
 	E.BuildPrompts()
-	-- On its own, so the other looks don't depend on it.
-	local slots = {
-		{ key = "crestWings", ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "CrestWings", frameAt = 2, level = 1 },
-		{ key = "crestShield", ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "CrestShield", level = 3 },
-	}
-	for seal, id in pairs(ECHO_OF) do
-		slots[#slots + 1] = { key = "crestField_" .. seal, ids = { [id] = true }, kind = "symbol", size = CREST,
-			texture = MEDIA .. "CrestField", tint = TINT[seal], level = 2 }
-	end
-	for _, name in pairs(WEAPONS) do
-		for _, way in ipairs({ "", "Down" }) do
-			slots[#slots + 1] = { key = "crest" .. name .. way, ids = "ECHO", kind = "symbol", size = CREST,
-				texture = MEDIA .. "Crest" .. name .. way, frameAt = MAX, level = 4 }
-		end
-	end
-	gameCrest = GA:Create(root, 12, slots)
+	E.BuildGameCrest()
 end
 
 local function placeGame()
@@ -240,12 +414,12 @@ local function placeGame()
 	if gameGlow then
 		gameGlow:Place("suns", suns, root, (WIDTH - SUNS_GLOW_W) / 2)
 		gameGlow:Place("icon", icon, root, (ICON - ICON_GLOW) / 2)
-		gameGlow:Place("crestGlow", crest, root, (CREST_W - CREST_GLOW) / 2)
 	end
-	for key in pairs(gameCrest and gameCrest.slots or {}) do
-		local weapon = key:match("^crest(%u%l+)$") or key:match("^crest(%u%l+Down)$")
-		local other = weapon and weapon ~= "Wings" and weapon ~= "Shield" and weapon ~= E.Weapon()
-		gameCrest:Place(key, crest and not other, root, (CREST_W - CREST) / 2)
+	for _, display in pairs(gameCrest or {}) do
+		for key, slot in pairs(display.slots) do
+			local weapon = display == gameCrest.weapon
+			display:Place(key, crest and (not weapon or key == "crest" .. E.Weapon()), root, (CREST_W - slot.size) / 2)
+		end
 	end
 	for _, p in ipairs(gamePrompts or {}) do
 		p.display:Place("word", on, root, promptAt())
@@ -253,7 +427,7 @@ local function placeGame()
 end
 
 local function dropGame()
-	for _, d in pairs({ game or false, gameGlow or false, gameCrest or false }) do
+	for _, d in pairs({ game or false, gameGlow or false }) do
 		if d then
 			pcall(d.container.Hide, d.container)
 		end
@@ -261,7 +435,8 @@ local function dropGame()
 	for _, p in ipairs(gamePrompts or {}) do
 		p.host:Hide()
 	end
-	game, gameGlow, gameCrest, gamePrompts = nil, nil, nil, nil
+	dropCrest()
+	game, gameGlow, gamePrompts = nil, nil, nil
 end
 E.DropGame = dropGame -- for tests
 
@@ -373,6 +548,7 @@ function E:Update(draw)
 	root:Show()
 	local echo, source = AS:GetEcho()
 	self:UpdatePrompt(echo)
+	self:Animate(echo)
 	-- The empty suns or stone crest: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
 	local outline = echo ~= nil or not Frames:IsLocked() or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath())

@@ -80,6 +80,7 @@ S.SECTIONS = {
 		flag(L["Echo stacks (Ret)"], "SealTracker", "showEcho"),
 		flag(L["Switch / Attack text above them"], "SealTracker", "echoPrompt", true),
 		flag(L["Crest: turn the weapon upside down"], "SealTracker", "crestDown", true),
+		flag(L["Crest: animate it as it grows"], "SealTracker", "crestAnimate", true),
 	} },
 	{ key = "cooldowns", label = L["Cooldowns"], module = "CooldownHUD", frames = { "CooldownHUD" }, options = {
 		flag(L["Two rows at 8+ spells"], "CooldownHUD", "twoRows"),
