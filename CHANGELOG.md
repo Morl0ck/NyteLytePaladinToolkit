@@ -36,6 +36,8 @@
   Fury even when it was up.
 - Fixed: the Seal and Tank Kit warnings still made a sound with "Sound alerts"
   off.
+- Fixed: someone in the group could pose as the raid leader in Blessing sync
+  and change your assignments.
 
 ## 0.15.0
 

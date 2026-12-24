@@ -207,3 +207,26 @@ do
 	assert(played == 2, "R9: plays when it's on")
 	PlaySound, P.profile.alerts.sound = playSound, on
 end
+
+-- R10: a rogue claiming the raid leader's GUID.
+do
+	local BOSS = "Player-1-BOSSPALLY"
+	local a = P.profile.blessing.assignments
+	local mine = a[ME]
+	group({ { unit = "raid1", name = "Boss Pally", class = "PALADIN" }, { unit = "raid2", name = "Sneaky", class = "ROGUE" } },
+		"raid1", true)
+	local function claim(from)
+		hear("NLPT", "HELLO|0.15.0|MI|DE|" .. BOSS .. "|Boss Pally", from)
+		hear("NLPT", "ROW|999999|1|" .. ME .. "||MA=LI|", from)
+	end
+	claim("Sneaky")
+	assert(a[ME] == mine and not BM.peers[BOSS], "R10: not taken from someone else")
+	-- Claimed before our scan knew the leader: checked again with every row.
+	BM.senders.Sneaky = BOSS
+	hear("NLPT", "ROW|999999|1|" .. ME .. "||MA=LI|", "Sneaky")
+	assert(a[ME] == mine, "R10: rows are checked too")
+	claim("Boss") -- chat may show only the first name
+	assert(a[ME] ~= mine and a[ME].by == BOSS and BM.peers[BOSS], "R10: the real leader is still heard")
+	a[ME] = mine
+	group({}, nil, nil)
+end

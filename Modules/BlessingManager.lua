@@ -479,6 +479,18 @@ function M:SendHello(withRequest)
 	end
 end
 
+-- Can a message from this chat name come from the player with this GUID? Chat
+-- and unit names may differ in form (first name only, a realm), so either may
+-- be the start of the other. True while the roster doesn't know the GUID.
+local function mayBeFrom(guid, sender)
+	local m = Roster:Find(guid)
+	if not m then
+		return true
+	end
+	local a, b = m.name, sender:match("^([^%-]+)") or sender
+	return a == b or a:sub(1, #b + 1) == b .. " " or b:sub(1, #a + 1) == a .. " "
+end
+
 -- sender: the short chat name; raw: the chat sender exactly as received
 -- (the key HELLO ties to a GUID, so later ROWs from that sender are trusted).
 function M:OnMessage(text, sender, raw)
@@ -495,6 +507,11 @@ function M:OnMessage(text, sender, raw)
 		end
 		if msg.guid == me() then
 			return -- our own message
+		end
+		if not mayBeFrom(msg.guid, sender) then
+			local rs = self.rowStats
+			rs.rejected, rs.lastRejected = rs.rejected + 1, "HELLO with someone else's GUID (" .. tostring(raw) .. ")"
+			return
 		end
 		local isNew = self.peers[msg.guid] == nil
 		self.senders[raw] = msg.guid
@@ -515,6 +532,10 @@ function M:OnMessage(text, sender, raw)
 			-- Haven't been introduced yet: ask, and ignore this row until then.
 			rs.rejected, rs.lastRejected = rs.rejected + 1, "sender not introduced (" .. tostring(raw) .. ")"
 			Comm:Send(B.EncodeRequest(), "REQ")
+			return
+		end
+		if not mayBeFrom(from, sender) then
+			rs.rejected, rs.lastRejected = rs.rejected + 1, "row under someone else's GUID (" .. tostring(raw) .. ")"
 			return
 		end
 		if not B.IsGUID(msg.paladin) then
