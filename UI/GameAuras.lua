@@ -363,6 +363,7 @@ function DRESS.frame(button, slot)
 	addStackFrame(button, slot.frameAt, 4)
 end
 
+-- slot.level puts it above others in the same spot, slot.tint colors it.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
 function DRESS.symbol(button, slot)
@@ -373,6 +374,12 @@ function DRESS.symbol(button, slot)
 		host:SetAllPoints()
 		host:SetStatusBarTexture(WHITE)
 		host:SetStatusBarColor(0, 0, 0, 0)
+	elseif slot.level then
+		host = CreateFrame("Frame", nil, button)
+		host:SetAllPoints()
+	end
+	if slot.level then
+		host:SetFrameLevel((button:GetFrameLevel() or 1) + slot.level)
 	end
 	if slot.text then
 		PK.Theme.Text(host, slot.text, "title", slot.color, "OVERLAY", "OUTLINE"):SetPoint("CENTER")
@@ -380,6 +387,9 @@ function DRESS.symbol(button, slot)
 		local t = host:CreateTexture(nil, "ARTWORK")
 		t:SetTexture(slot.texture)
 		t:SetAllPoints()
+		if slot.tint then
+			t:SetVertexColor(unpack(slot.tint))
+		end
 		if slot.add then
 			t:SetBlendMode("ADD") -- light, for glows
 		end

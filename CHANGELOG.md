@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **New Echo look, the holy crest (Ret):** the first Echo stack lights a
+  shield in the color of its Seal, the second its wings, the third a hammer,
+  battle axe or sword in rays of light. Pick "Holy crest" under Echo look in
+  the settings (Seals), your weapon below it, and turn it upside down if you
+  like.
 - **Backup Blessing:** when another paladin already gave someone the Blessing
   you're assigned, the buff button gives the next best one for their class
   instead of overwriting it, or leaves them alone if there is none. Set your

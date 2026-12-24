@@ -2,13 +2,16 @@ local _, PK = ...
 
 -- Unsealed Wrath's Echo stacks (Ret), in a movable frame of their own. Part
 -- of the Seal Tracker module (it switches this on, off and updates it).
--- Two looks (option echoLook):
+-- Three looks (option echoLook):
 --   "suns"  three suns in rising steps, bottom left to top right, that light
 --           up with each stack and glow together at three; the Seal the Echo
 --           holds and the seconds left sit under the steps.
 --   "icon"  the game's Echo icon with the stack count, a gold frame from two
 --           stacks and a glow at three.
--- The game draws both (UI/GameAuras.lua), exact in combat. Our own guess
+--   "crest" a stone crest that comes alive: the shield, in the color of the
+--           Echo's Seal, the wings, then the weapon (options crestWeapon and
+--           crestDown) in rays of light. Art: tools/make_crest_art.py.
+-- The game draws them (UI/GameAuras.lua), exact in combat. Our own guess
 -- draws the same looks when the game's version isn't available.
 -- Above them (option echoPrompt): "Switch" at three stacks, then "Attack" once
 -- you cast another Seal, until a hit uses the Echo up.
@@ -28,22 +31,45 @@ local WIDTH, HEIGHT = STEP_X * (MAX - 1) + SIZE, STEP_Y * (MAX - 1) + SIZE
 local ICON = 30
 local SUNS_GLOW_W, SUNS_GLOW_H, ICON_GLOW = 124, 106, 74
 local TIME_X, TIME_Y = 36, -23
+-- The crest's pictures share one canvas, with room for the light around it.
+local CREST, CREST_GLOW, CREST_W, CREST_H = 128, 170, 100, 84
+local CREST_TIME_X, CREST_TIME_Y = 66, -38
 local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon
-local game, gameGlow
+local game, gameGlow, gameCrest
 local gamePrompts -- { { seal, word, host, display }, ... } (nil: our own text)
 -- The Echo buff each Seal leaves.
 local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705 }
+local TINT = { SEAL_FURY = { 0.90, 0.18, 0.22 }, SEAL_COMMAND = { 1, 0.42, 0.12 }, SEAL_RIGHTEOUSNESS = { 1, 0.84, 0.30 },
+	SEAL_JUSTICE = { 0.30, 0.55, 1 } }
+local WEAPONS = { hammer = "Hammer", axe = "Axe", sword = "Sword" }
 
 local function settings()
 	return PK.Config:GetModuleSettings("SealTracker")
 end
 
 local function look()
-	return settings().echoLook == "icon" and "icon" or "suns"
+	local l = settings().echoLook
+	return (l == "icon" or l == "crest") and l or "suns"
 end
 E.Look = look
+
+-- Width and height of the look in use.
+local function lookSize()
+	local l = look()
+	if l == "crest" then
+		return CREST_W, CREST_H
+	elseif l == "icon" then
+		return ICON, ICON
+	end
+	return WIDTH, HEIGHT
+end
+
+-- The crest weapon's picture: "Axe", or "AxeDown" upside down.
+function E.Weapon()
+	return (WEAPONS[settings().crestWeapon] or WEAPONS.hammer) .. (settings().crestDown and "Down" or "")
+end
 
 -- Left edge and height of sun i, from the frame's left center.
 local function sunAt(i)
@@ -52,8 +78,8 @@ end
 
 -- Left edge and height of the text above the look in use, likewise.
 local function promptAt()
-	local suns = look() == "suns"
-	return ((suns and WIDTH or ICON) - PROMPT_W) / 2, (suns and HEIGHT or ICON) / 2 + 17
+	local w, h = lookSize()
+	return (w - PROMPT_W) / 2, h / 2 + 17
 end
 
 local function build()
@@ -70,6 +96,17 @@ local function build()
 			t:SetPoint("LEFT", x, y)
 			root[kind][i] = t
 		end
+	end
+	E.crest = {}
+	for i, part in ipairs({ "empty", "wings", "field", "shield", "weapon" }) do
+		local t = root:CreateTexture(nil, "ARTWORK", nil, i)
+		if part ~= "weapon" then
+			t:SetTexture(MEDIA .. "Crest" .. part:sub(1, 1):upper() .. part:sub(2))
+		end
+		t:SetSize(CREST, CREST)
+		t:SetPoint("CENTER")
+		t:Hide()
+		E.crest[part] = t
 	end
 	root.seal = root:CreateTexture(nil, "ARTWORK")
 	root.seal:SetSize(12, 12)
@@ -94,7 +131,10 @@ local function build()
 	pulse.icon = pulse:CreateTexture(nil, "BACKGROUND")
 	pulse.icon:SetTexture(MEDIA .. "IconGlow")
 	pulse.icon:SetSize(ICON_GLOW, ICON_GLOW)
-	for _, t in ipairs({ pulse.suns, pulse.icon }) do
+	pulse.crest = pulse:CreateTexture(nil, "BACKGROUND")
+	pulse.crest:SetTexture(MEDIA .. "CrestGlow")
+	pulse.crest:SetSize(CREST_GLOW, CREST_GLOW)
+	for _, t in ipairs({ pulse.suns, pulse.icon, pulse.crest }) do
 		t:SetPoint("CENTER")
 		t:SetBlendMode("ADD")
 		t:Hide()
@@ -115,7 +155,7 @@ end
 
 -- Is the Echo drawn by the game right now?
 function E.GameDraws()
-	return game ~= nil and PK.GameAuras:IsCertain("ECHO")
+	return game ~= nil and (look() ~= "crest" or gameCrest ~= nil) and PK.GameAuras:IsCertain("ECHO")
 end
 
 -- The game writes both words, each on a frame of ours per Seal's Echo: which
@@ -161,22 +201,50 @@ local function buildGame()
 			texture = MEDIA .. "Glow", add = true, frameAt = MAX },
 		{ key = "icon", ids = "ECHO", kind = "symbol", size = ICON_GLOW, texture = MEDIA .. "IconGlow", add = true,
 			frameAt = MAX },
+		{ key = "crestGlow", ids = "ECHO", kind = "symbol", size = CREST_GLOW, texture = MEDIA .. "CrestGlow", add = true,
+			frameAt = MAX },
 	})
 	E.BuildPrompts()
+	-- On its own, so the other looks don't depend on it.
+	local slots = {
+		{ key = "crestWings", ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "CrestWings", frameAt = 2, level = 1 },
+		{ key = "crestShield", ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "CrestShield", level = 3 },
+	}
+	for seal, id in pairs(ECHO_OF) do
+		slots[#slots + 1] = { key = "crestField_" .. seal, ids = { [id] = true }, kind = "symbol", size = CREST,
+			texture = MEDIA .. "CrestField", tint = TINT[seal], level = 2 }
+	end
+	for _, name in pairs(WEAPONS) do
+		for _, way in ipairs({ "", "Down" }) do
+			slots[#slots + 1] = { key = "crest" .. name .. way, ids = "ECHO", kind = "symbol", size = CREST,
+				texture = MEDIA .. "Crest" .. name .. way, frameAt = MAX, level = 4 }
+		end
+	end
+	gameCrest = GA:Create(root, 12, slots)
 end
 
 local function placeGame()
 	local on = settings().showEcho and true or false
-	local suns, icon = on and look() == "suns", on and look() == "icon"
+	local suns, icon, crest = on and look() == "suns", on and look() == "icon", on and look() == "crest"
 	for i = 1, MAX do
 		local x, y = sunAt(i)
 		game:Place("sun" .. i, suns, root, x, y)
 	end
-	game:Place("time", suns, root, TIME_X, TIME_Y)
+	if crest then
+		game:Place("time", true, root, CREST_TIME_X, CREST_TIME_Y)
+	else
+		game:Place("time", suns, root, TIME_X, TIME_Y)
+	end
 	game:Place("icon", icon, root)
 	if gameGlow then
 		gameGlow:Place("suns", suns, root, (WIDTH - SUNS_GLOW_W) / 2)
 		gameGlow:Place("icon", icon, root, (ICON - ICON_GLOW) / 2)
+		gameGlow:Place("crestGlow", crest, root, (CREST_W - CREST_GLOW) / 2)
+	end
+	for key in pairs(gameCrest and gameCrest.slots or {}) do
+		local weapon = key:match("^crest(%u%l+)$") or key:match("^crest(%u%l+Down)$")
+		local other = weapon and weapon ~= "Wings" and weapon ~= "Shield" and weapon ~= E.Weapon()
+		gameCrest:Place(key, crest and not other, root, (CREST_W - CREST) / 2)
 	end
 	for _, p in ipairs(gamePrompts or {}) do
 		p.display:Place("word", on, root, promptAt())
@@ -184,7 +252,7 @@ local function placeGame()
 end
 
 local function dropGame()
-	for _, d in pairs({ game or false, gameGlow or false }) do
+	for _, d in pairs({ game or false, gameGlow or false, gameCrest or false }) do
 		if d then
 			pcall(d.container.Hide, d.container)
 		end
@@ -192,8 +260,9 @@ local function dropGame()
 	for _, p in ipairs(gamePrompts or {}) do
 		p.host:Hide()
 	end
-	game, gameGlow, gamePrompts = nil, nil, nil
+	game, gameGlow, gameCrest, gamePrompts = nil, nil, nil, nil
 end
+E.DropGame = dropGame -- for tests
 
 -- Builds the game's version once and keeps it in step with the options.
 -- Waits until buffs are readable; until then the guess shows.
@@ -201,7 +270,7 @@ function E:UpdateGame()
 	if self.gameFailed then
 		return
 	end
-	local now = tostring(settings().showEcho) .. look()
+	local now = tostring(settings().showEcho) .. look() .. (look() == "crest" and E.Weapon() or "")
 	if now == self.gameLook then
 		return
 	end
@@ -271,13 +340,28 @@ function E:Hide()
 	end
 end
 
+-- Our guess at the crest (echo nil: nothing lit).
+function E:UpdateCrest(echo, stacks)
+	local c = self.crest
+	stacks = echo and stacks or 0
+	c.field:SetShown(stacks >= 1)
+	c.shield:SetShown(stacks >= 1)
+	c.wings:SetShown(stacks >= 2)
+	c.weapon:SetShown(stacks >= MAX)
+	pulse.crest:SetShown(stacks >= MAX)
+	if echo then
+		c.weapon:SetTexture(MEDIA .. "Crest" .. E.Weapon())
+		c.field:SetVertexColor(unpack(TINT[AS.SealKey({ name = AS.EchoSeal(echo) })] or TINT.SEAL_RIGHTEOUSNESS))
+	end
+end
+
 -- Called with every Seal Tracker update. draw: its timer / stack helpers.
 function E:Update(draw)
 	if not root then
 		build()
 	end
-	local suns = look() == "suns"
-	Frames:GetAnchor("Echo"):SetSize(suns and WIDTH or ICON, suns and HEIGHT or ICON)
+	local suns, icon, crest = look() == "suns", look() == "icon", look() == "crest"
+	Frames:GetAnchor("Echo"):SetSize(lookSize())
 	if settings().showEcho or game then
 		self:UpdateGame() -- also switches the game's version off
 	end
@@ -288,13 +372,13 @@ function E:Update(draw)
 	root:Show()
 	local echo, source = AS:GetEcho()
 	self:UpdatePrompt(echo)
-	-- The empty suns: in combat as Ret, with any Echo, and while unlocked.
+	-- The empty suns or stone crest: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
-	local outline = suns and (echo ~= nil or not Frames:IsLocked()
-		or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath()))
+	local outline = echo ~= nil or not Frames:IsLocked() or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath())
 	for _, t in ipairs(root.empty) do
-		t:SetShown(outline and true or false)
+		t:SetShown(suns and outline and true or false)
 	end
+	self.crest.empty:SetShown(crest and outline and true or false)
 	-- Our guess, unless the game draws it.
 	local mine = echo and not self.GameDraws() and echo or nil
 	local stacks = mine and math.max(1, mine.stacks or 1) or 0
@@ -302,15 +386,18 @@ function E:Update(draw)
 		t:SetShown(suns and i <= stacks)
 	end
 	pulse.suns:SetShown(suns and stacks >= MAX)
-	pulse.icon:SetShown(not suns and stacks >= MAX)
-	root.seal:SetShown(suns and mine ~= nil)
-	local left = suns and mine and AS:Remaining(mine)
+	pulse.icon:SetShown(icon and stacks >= MAX)
+	self:UpdateCrest(crest and mine or nil, stacks)
+	root.seal:SetShown(not icon and mine ~= nil)
+	root.seal:ClearAllPoints()
+	root.seal:SetPoint("LEFT", crest and CREST_TIME_X or TIME_X, crest and CREST_TIME_Y or TIME_Y)
+	local left = not icon and mine and AS:Remaining(mine)
 	if mine then
 		root.seal:SetTexture(mine.icon or 134400)
 	end
 	root.time:SetText((left and left ~= math.huge)
 		and (string.format("%.0f", left) .. (source == "predicted" and "*" or "")) or "")
-	if mine and not suns then
+	if mine and icon then
 		guessIcon.icon:SetTexture(mine.icon or 134400)
 		draw.timer(guessIcon, mine)
 		draw.stacks(guessIcon, mine, source, MAX)

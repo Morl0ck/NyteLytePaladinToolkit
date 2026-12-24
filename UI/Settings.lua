@@ -79,6 +79,7 @@ S.SECTIONS = {
 		flag(L["Holy: Seal reminders (Light on bosses, Wisdom at low mana)"], "SealTracker", "holySealReminders"),
 		flag(L["Echo stacks (Ret)"], "SealTracker", "showEcho"),
 		flag(L["Switch / Attack text above them"], "SealTracker", "echoPrompt", true),
+		flag(L["Crest: turn the weapon upside down"], "SealTracker", "crestDown", true),
 	} },
 	{ key = "cooldowns", label = L["Cooldowns"], module = "CooldownHUD", frames = { "CooldownHUD" }, options = {
 		flag(L["Two rows at 8+ spells"], "CooldownHUD", "twoRows"),
@@ -386,11 +387,21 @@ local EXTRA = {}
 
 function EXTRA.seals(c, parent)
 	c.place(PK.NC:CreateDropdown(parent, L["Echo look"], function()
-		return { { value = "suns", text = L["Glowing suns"] }, { value = "icon", text = L["Icon with glow"] } }
+		return { { value = "suns", text = L["Glowing suns"] }, { value = "icon", text = L["Icon with glow"] },
+			{ value = "crest", text = L["Holy crest"] } }
 	end, function()
-		return ms("SealTracker").echoLook == "icon" and "icon" or "suns"
+		return PK.EchoDisplay.Look()
 	end, function(v)
 		ms("SealTracker").echoLook = v
+		PK:Fire("PK_SETTINGS_CHANGED")
+	end, 330))
+	c.place(PK.NC:CreateDropdown(parent, L["Crest weapon"], function()
+		return { { value = "hammer", text = L["Hammer"] }, { value = "axe", text = L["Battle axe"] },
+			{ value = "sword", text = L["Sword"] } }
+	end, function()
+		return ms("SealTracker").crestWeapon
+	end, function(v)
+		ms("SealTracker").crestWeapon = v
 		PK:Fire("PK_SETTINGS_CHANGED")
 	end, 330))
 end

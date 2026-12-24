@@ -125,7 +125,9 @@ Presets.moduleSettings = {
 		showSwing = true, -- thin bar under it: time to your next auto-attack
 		iconSize = 30,
 		showEcho = true, -- Unsealed Wrath's Echo stacks (Ret), in their own frame
-		echoLook = "suns", -- "suns" (three that light up) or "icon" (the game's icon with a glow)
+		echoLook = "suns", -- "suns" (three that light up), "icon" (the game's icon with a glow) or "crest"
+		crestWeapon = "hammer", -- "hammer" | "axe" | "sword"
+		crestDown = false, -- the crest's weapon upside down
 		echoPrompt = true, -- "Switch" / "Attack" above the Echo stacks
 		showProcs = true, -- proc stacks next to the Seal: Vengeance, Infusion of Light, Holy Shield
 		warnSeconds = 5, -- in combat, warn this long before the Seal runs out (0 = off)
