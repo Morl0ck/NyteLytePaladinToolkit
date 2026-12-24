@@ -77,3 +77,19 @@ do
 	assert(asked, "R2: PallyPower users are still asked for their state")
 	settle()
 end
+
+-- R3: Kings, Might, Kings while the queue waits: Kings must arrive last.
+do
+	group({ HOLY }, "player")
+	hear("PLPWR", "SELF 1010101010nn@nnnnnnnnn", "Holy Moly")
+	settle()
+	MOCK.sent = {}
+	MOCK.combat = true
+	for _, key in ipairs({ "BLESSING_KINGS", "BLESSING_MIGHT", "BLESSING_KINGS" }) do
+		assert(BM:SetAssignment(HM, "MAGE", key))
+	end
+	MOCK.combat = false
+	MOCK.tick(20)
+	local out = sentTexts("^ASSIGN")
+	assert(out[#out] == "ASSIGN Holy Moly 7 3", "R3: the last edit arrives last: " .. table.concat(out, " ; "))
+end

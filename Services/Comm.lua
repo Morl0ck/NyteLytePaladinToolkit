@@ -46,12 +46,23 @@ function Comm:CanSend()
 end
 
 -- Queues a message. key: optional; a newer message with the same key replaces it.
+-- Without a key, a repeated text moves to the end: it's the latest word (an
+-- edit changed there and back must not end on the one in between).
 -- prefix: optional, another addon's channel (PallyPower's REQ).
 function Comm:Send(text, key, prefix)
 	if type(text) ~= "string" or #text > 250 or not self:Channel() then
 		return -- nothing to sync with when solo
 	end
-	key = key or text
+	if not key then
+		key = text
+		for i, queued in ipairs(self.order) do
+			if queued == key then
+				table.remove(self.order, i)
+				self.queue[key] = nil
+				break
+			end
+		end
+	end
 	if not self.queue[key] then
 		self.order[#self.order + 1] = key
 	end

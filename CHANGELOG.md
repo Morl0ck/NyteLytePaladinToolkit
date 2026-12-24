@@ -22,6 +22,8 @@
   as missing.
 - Fixed: in a busy raid the group scan could be put off again and again, so
   the buff button showed old targets.
+- Fixed: changing a PallyPower user's Blessing back and forth in combat could
+  send them the wrong one.
 
 ## 0.15.0
 
