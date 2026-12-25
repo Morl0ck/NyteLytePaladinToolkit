@@ -79,6 +79,7 @@ S.SECTIONS = {
 		flag(L["Holy: Seal reminders (Light on bosses, Wisdom at low mana)"], "SealTracker", "holySealReminders"),
 		flag(L["Echo stacks (Ret)"], "SealTracker", "showEcho"),
 		flag(L["Switch / Attack text above them"], "SealTracker", "echoPrompt", true),
+		flag(L["Crest: the Seal's spell icon on the shield"], "SealTracker", "crestIcon", true),
 		flag(L["Crest: turn the weapon upside down"], "SealTracker", "crestDown", true),
 		flag(L["Crest: animate it as it grows"], "SealTracker", "crestAnimate", true),
 	} },

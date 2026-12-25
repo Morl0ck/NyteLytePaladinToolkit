@@ -212,6 +212,8 @@ def ring():
 def draw():
     parts = {}
     rim = relief(ring(), **GOLD)
+    parts["Rim"] = lit(rim)                                 # around a spell icon: no cross
+    parts["Mask"] = flat((255, 255, 255), mask(shield(.86)))  # cuts the icon to the shield
     rim.alpha_composite(relief(mask(cross()), **GOLD))
     parts["Shield"] = lit(rim)
     field = relief(mask(shield(.86)), top=(255, 255, 255), bottom=(120, 120, 120), light=(255, 255, 255), dark=(60, 60, 60),

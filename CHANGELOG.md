@@ -5,8 +5,8 @@
 - **New Echo look, the holy crest (Ret):** the first Echo stack lights a
   shield in the color of its Seal, the second its wings, the third a hammer,
   battle axe or sword in rays of light. Pick "Holy crest" under Echo look in
-  the settings (Seals), your weapon below it, and turn it upside down if you
-  like. In combat the shield stamps in, the wings come in from the sides and
+  the settings (Seals), your weapon below it, turn it upside down if you
+  like, or put the Seal's own spell icon on the shield. In combat the shield stamps in, the wings come in from the sides and
   the weapon drops into place, moved by the game itself by your real stacks
   (can be turned off).
 - **Backup Blessing:** when another paladin already gave someone the Blessing

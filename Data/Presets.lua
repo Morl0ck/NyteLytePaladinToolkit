@@ -127,6 +127,7 @@ Presets.moduleSettings = {
 		showEcho = true, -- Unsealed Wrath's Echo stacks (Ret), in their own frame
 		echoLook = "suns", -- "suns" (three that light up), "icon" (the game's icon with a glow) or "crest"
 		crestWeapon = "hammer", -- "hammer" | "axe" | "sword"
+		crestIcon = false, -- the Seal's spell icon on the shield instead of its color and a cross
 		crestAnimate = true, -- the crest's pieces move as they arrive
 		crestDown = false, -- the crest's weapon upside down
 		echoPrompt = true, -- "Switch" / "Attack" above the Echo stacks

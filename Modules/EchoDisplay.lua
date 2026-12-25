@@ -234,6 +234,18 @@ local function echoIds()
 	return bySeal, others
 end
 
+-- The Seal's own spell icon, if you want it on the shield and the game knows it.
+function E.SealIcon(seal)
+	local r = PK.SpellRegistry:Get(seal)
+	return r and (r.icon or PK.Compat.GetSpellTexture(r.spellID or r.ids and next(r.ids))) or
+		PK.Compat.GetSpellTexture(ECHO_OF[seal])
+end
+
+-- What the crest is built from: a change needs a new one.
+local function crestParts()
+	return tostring(settings().crestAnimate) .. tostring(settings().crestIcon)
+end
+
 -- One container per piece. On its own, so the other looks don't depend on it:
 -- all of it or none. With glide, the wings and the weapon hang on bars the game
 -- moves by the real stacks (it never tells us how many there are, not even out
@@ -249,7 +261,10 @@ local function buildCrest(glide)
 		local out = {}
 		for seal, ids in pairs(bySeal) do
 			local s = picture(key .. "_" .. seal, "Field")
-			s.ids, s.tint, s.cover, s.stamp = ids, TINT[seal], MEDIA .. "CrestShield", stamp
+			s.icon = settings().crestIcon and E.SealIcon(seal) or nil
+			s.mask = MEDIA .. "CrestMask"
+			s.ids, s.tint, s.stamp = ids, TINT[seal], stamp
+			s.cover = MEDIA .. (s.icon and "CrestRim" or "CrestShield")
 			out[#out + 1] = s
 		end
 		if next(others) then
@@ -328,7 +343,7 @@ function E.BuildGameCrest()
 	if glide and not gameCrest then
 		buildCrest(false)
 	end
-	E.crestAnimate = settings().crestAnimate
+	E.crestParts = crestParts()
 end
 
 -- For tests and /ptk echo.
@@ -415,7 +430,7 @@ function E:UpdateGame()
 	if self.gameFailed then
 		return
 	end
-	local now = tostring(settings().showEcho) .. look() .. (look() == "crest" and E.Weapon() .. tostring(settings().crestAnimate) or "")
+	local now = tostring(settings().showEcho) .. look() .. (look() == "crest" and E.Weapon() .. crestParts() or "")
 	if now == self.gameLook then
 		return
 	end
@@ -423,7 +438,7 @@ function E:UpdateGame()
 		local ok, err = pcall(function()
 			if not game then
 				buildGame()
-			elseif look() == "crest" and E.crestAnimate ~= settings().crestAnimate then
+			elseif look() == "crest" and E.crestParts ~= crestParts() then
 				E.BuildGameCrest()
 			end
 			placeGame()
@@ -498,7 +513,18 @@ function E:UpdateCrest(echo, stacks)
 	pulse.crest:SetShown(stacks >= MAX)
 	if echo then
 		c.weapon:SetTexture(MEDIA .. "Crest" .. E.Weapon())
-		c.field:SetVertexColor(unpack(TINT[AS.SealKey({ name = AS.EchoSeal(echo) })] or TINT.SEAL_RIGHTEOUSNESS))
+		local seal = AS.SealKey({ name = AS.EchoSeal(echo) })
+		c.field:SetVertexColor(unpack(TINT[seal] or TINT.SEAL_RIGHTEOUSNESS))
+		local icon = settings().crestIcon and seal and E.SealIcon(seal) or nil
+		if icon and not c.icon then
+			c.icon = PK.GameAuras.AddCutIcon(E.parts.shield, CREST, MEDIA .. "CrestMask")
+			c.icon:SetDrawLayer("ARTWORK", 4) -- between field and rim
+			c.shield:SetDrawLayer("ARTWORK", 5)
+		end
+		if c.icon then
+			c.icon:SetTexture(icon)
+		end
+		c.shield:SetTexture(MEDIA .. (icon and "CrestRim" or "CrestShield"))
 	end
 end
 

@@ -368,6 +368,21 @@ function GA:CanGlide()
 	return Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut ~= nil or false
 end
 
+-- A spell icon in the crest's shield (a bit below the middle of a picture of
+-- `size`), cut to its shape. The caller sets the icon.
+function GA.AddCutIcon(host, size, shape)
+	local t = host:CreateTexture(nil, "ARTWORK", nil, 1)
+	t:SetSize(size * 0.41, size * 0.41)
+	t:SetPoint("CENTER", 0, -size * 0.04)
+	t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	local mask = host:CreateMaskTexture()
+	mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetSize(size, size)
+	mask:SetPoint("CENTER")
+	t:AddMaskTexture(mask)
+	return t
+end
+
 -- An invisible bar that fills by 1/slot.full per stack.
 -- The game glides it there by the real stacks, so a picture hung on its moving
 -- end (slot.glide of a symbol) moves without anyone counting. slot.from: the
@@ -405,6 +420,7 @@ local function addStamp(button, slot)
 	slot.stamped = ok or tostring(err)
 end
 
+-- slot.icon: a spell icon on it, cut to the shape of slot.mask.
 -- slot.tint colors it, slot.cover is a second picture over it, in its own colors.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
@@ -436,8 +452,11 @@ function DRESS.symbol(button, slot)
 		if slot.tint then
 			t:SetVertexColor(unpack(slot.tint))
 		end
+		if slot.icon then
+			GA.AddCutIcon(host, slot.size, slot.mask):SetTexture(slot.icon)
+		end
 		if slot.cover then
-			local cover = host:CreateTexture(nil, "ARTWORK", nil, 1)
+			local cover = host:CreateTexture(nil, "ARTWORK", nil, 2)
 			cover:SetTexture(slot.cover)
 			cover:SetAllPoints()
 		end
