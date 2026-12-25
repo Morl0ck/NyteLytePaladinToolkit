@@ -15,7 +15,7 @@ Enum = setmetatable({ StatusBarInterpolation = { Immediate = 0, ExponentialEaseO
 s.echoLook, s.crestWeapon, s.crestDown = "crest", "sword", false
 AS.auras, AS.frozen, AS.echo = {}, false, nil
 
-local slots, refuses
+local slots, refuses, placed
 CreateFrame = function(kind, name, parent, template)
 	local f = realCreate(kind, name, parent, template)
 	if kind == "AuraContainer" then
@@ -25,6 +25,8 @@ CreateFrame = function(kind, name, parent, template)
 				assert(not (refuses and o.interpolation), "unknown option")
 				b.bar, b.options = bar, o
 			end
+			b.SetPoint = function(_, _, _, _, x, y) placed[key] = { x, y } end
+			b.SetSize = function(_, w, h) b.w, b.h = w, h end
 			slots[key] = b
 			opts.initializeFrame(b)
 		end
@@ -33,7 +35,7 @@ CreateFrame = function(kind, name, parent, template)
 	return f
 end
 local function build(fresh)
-	slots = {}
+	slots, placed = {}, {}
 	if fresh then
 		ED.DropGame()
 		ED.gameLook = nil
@@ -43,12 +45,19 @@ local function build(fresh)
 	assert(not ED.gameFailed and slots.crestSword, "crest built: " .. tostring(P.db.gameEcho.err))
 end
 build(true)
-local drop, rise = slots.crestWeaponGlide, slots.crestWingsGlide
-assert(drop and rise and drop.on ~= false and rise.on ~= false, "a gliding bar each")
+local drop, left, right = slots.crestWeaponGlide, slots.crestWingLeftGlide, slots.crestWingRightGlide
+assert(drop and left and right and drop.on ~= false and left.on ~= false and right.on ~= false, "a gliding bar each")
+-- The wings come in from the sides: each bar ends in the middle of the crest.
+assert(placed.crestWingLeftGlide[1] + left.w == 50 and placed.crestWingRightGlide[1] == 50, "meet in the middle")
+assert(left.w == right.w and left.w >= 40, "from equally far out")
+assert(placed.crestWeaponGlide[2] == drop.h / 2, "the weapon's ends there too, from above")
 assert(drop.options.interpolation == 1 and drop.options.maxApplications == 3 and not drop.options.minApplications,
 	"the weapon's reaches its end at three real stacks")
-assert(rise.options.interpolation == 1 and rise.options.maxApplications == 2, "the wings' at two")
-assert(slots.crestSword.options.minApplications == 3 and slots.crestWings.options.minApplications == 2,
+for _, side in ipairs({ left, right }) do
+	assert(side.options.interpolation == 1 and side.options.maxApplications == 2, "the wings' at two")
+end
+assert(slots.crestSword.options.minApplications == 3 and slots.crestWingLeft.options.minApplications == 2
+	and slots.crestWingRight.options.minApplications == 2 and not slots.crestWings,
 	"and the pieces themselves only show from there")
 
 -- Nothing is left that our own count could set off.
@@ -57,7 +66,7 @@ assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by ou
 -- Switched off, or a client that can't glide: the pieces just appear.
 s.crestAnimate = false
 build()
-assert(not slots.crestWeaponGlide and not slots.crestWingsGlide, "off: no gliding")
+assert(not slots.crestWeaponGlide and not slots.crestWingLeftGlide and slots.crestWings, "off: no gliding, wings in one piece")
 s.crestAnimate, refuses = true, true
 build()
 assert(ED.HasGameCrest() and not ED.Glides(), "refused: the game still draws the crest")

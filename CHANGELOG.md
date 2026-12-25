@@ -6,7 +6,7 @@
   shield in the color of its Seal, the second its wings, the third a hammer,
   battle axe or sword in rays of light. Pick "Holy crest" under Echo look in
   the settings (Seals), your weapon below it, and turn it upside down if you
-  like. The wings rise and the weapon drops into place, moved by the game itself
+  like. The wings come in from the sides and the weapon drops into place, moved by the game itself
   by your real stacks (can be turned off).
 - **Backup Blessing:** when another paladin already gave someone the Blessing
   you're assigned, the buff button gives the next best one for their class

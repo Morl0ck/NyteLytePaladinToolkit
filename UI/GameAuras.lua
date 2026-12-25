@@ -368,19 +368,20 @@ function GA:CanGlide()
 	return Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut ~= nil or false
 end
 
--- An invisible upright bar that fills by 1/slot.full per stack.
+-- An invisible bar that fills by 1/slot.full per stack.
 -- The game glides it there by the real stacks, so a picture hung on its moving
--- end (slot.glide of a symbol) moves without anyone counting. slot.down: it
--- fills from the top.
+-- end (slot.glide of a symbol) moves without anyone counting. slot.from: the
+-- side it fills from, "TOP", "LEFT" or "RIGHT".
+local OPPOSITE = { TOP = "BOTTOM", LEFT = "RIGHT", RIGHT = "LEFT" }
 function DRESS.glide(button, slot)
 	button:SetSize(slot.size, slot.height)
 	local bar = CreateFrame("StatusBar", nil, button)
 	bar:SetAllPoints()
-	bar:SetOrientation("VERTICAL")
-	bar:SetReverseFill(slot.down and true or false)
+	bar:SetOrientation(slot.from == "TOP" and "VERTICAL" or "HORIZONTAL")
+	bar:SetReverseFill(slot.from ~= "LEFT")
 	bar:SetStatusBarTexture(WHITE)
 	bar:SetStatusBarColor(0, 0, 0, 0)
-	slot.fill, slot.fillEnd = bar:GetStatusBarTexture(), slot.down and "BOTTOM" or "TOP"
+	slot.fill, slot.fillEnd = bar:GetStatusBarTexture(), OPPOSITE[slot.from]
 	button:SetApplicationBar(bar, { maxApplications = slot.full,
 		interpolation = Enum.StatusBarInterpolation.ExponentialEaseOut })
 end
@@ -409,8 +410,13 @@ function DRESS.symbol(button, slot)
 		local t = host:CreateTexture(nil, "ARTWORK")
 		t:SetTexture(slot.texture)
 		if slot.glide then
-			t:SetSize(slot.size, slot.height or slot.size)
-			t:SetPoint("CENTER", slot.glide.fill, slot.glide.fillEnd)
+			-- slot.half: only that half of the picture, its inner edge on the bar's end
+			local half = slot.half
+			t:SetSize(half and slot.size / 2 or slot.size, slot.height or slot.size)
+			t:SetPoint(half and OPPOSITE[half] or "CENTER", slot.glide.fill, slot.glide.fillEnd)
+			if half then
+				t:SetTexCoord(half == "LEFT" and 0 or 0.5, half == "LEFT" and 0.5 or 1, 0, 1)
+			end
 		else
 			t:SetAllPoints()
 		end

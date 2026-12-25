@@ -210,8 +210,8 @@ local function dropCrest()
 	gameCrest = nil
 end
 
--- How far the wings rise and the weapon falls into place.
-local RISE, DROP = 26, 72
+-- How far the wings come in from the sides and the weapon falls into place.
+local SIDE, DROP = 40, 72
 
 -- One container per piece. On its own, so the other looks don't depend on it:
 -- all of it or none. With glide, the wings and the weapon hang on bars the game
@@ -237,12 +237,17 @@ local function buildCrest(glide)
 	glow.size, glow.add = CREST_GLOW, true
 	local wings = { picture("crestWings", "Wings", 2) }
 	if glide then
-		local rise = { key = "crestWingsGlide", ids = "ECHO", kind = "glide", size = 2, height = RISE * 2, full = 2,
-			y = -RISE }
+		wings = {}
+		for side, x in pairs({ Left = CREST_W / 2 - SIDE * 2, Right = CREST_W / 2 }) do
+			local bar = { key = "crestWing" .. side .. "Glide", ids = "ECHO", kind = "glide", size = SIDE * 2, height = 2,
+				full = 2, from = side:upper(), x = x }
+			local wing = picture("crestWing" .. side, "Wings", 2)
+			wing.glide, wing.half = bar, side:upper()
+			wings[#wings + 1] = bar
+			wings[#wings + 1] = wing
+		end
 		local drop = { key = "crestWeaponGlide", ids = "ECHO", kind = "glide", size = 2, height = DROP * MAX, full = MAX,
-			down = true, y = DROP * MAX / 2 }
-		wings[1].glide = rise
-		table.insert(wings, 1, rise)
+			from = "TOP", y = DROP * MAX / 2 }
 		for _, w in ipairs(weapons) do
 			w.glide = drop
 		end
@@ -322,7 +327,7 @@ local function placeGame()
 		for key, slot in pairs(display.slots) do
 			local weapon = display == gameCrest.weapon
 			display:Place(key, crest and (not weapon or slot.kind == "glide" or key == "crest" .. E.Weapon()), root,
-				(CREST_W - slot.size) / 2, slot.y)
+				slot.x or (CREST_W - slot.size) / 2, slot.y)
 		end
 	end
 	for _, p in ipairs(gamePrompts or {}) do
