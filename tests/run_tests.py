@@ -386,6 +386,18 @@ def main():
         print(("[PASS] " if ok else "[FAIL] ") + "locale %s: %d strings%s" % (code, filled, (", bad format: " + bad) if bad else ""))
         if not ok:
             failed += 1
+    # The unlit crest is only the shield: nothing wider than the lit one.
+    def width(name):
+        with open(os.path.join(ROOT, "Media", name + ".tga"), "rb") as fh:
+            data = fh.read()
+        w, h = data[12] + data[13] * 256, data[14] + data[15] * 256
+        cols = [i % w for i in range(w * h) if data[18 + data[0] + i * 4 + 3] > 20]
+        return max(cols) - min(cols)
+    empty, lit = width("EchoCrestEmpty"), width("EchoCrestShield")
+    ok = empty <= lit + 4
+    print(("[PASS] " if ok else "[FAIL] ") + "unlit crest is just the shield: %d wide, lit %d" % (empty, lit))
+    if not ok:
+        failed += 1
     if failed:
         sys.exit(1)
 

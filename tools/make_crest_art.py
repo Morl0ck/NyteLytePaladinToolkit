@@ -224,8 +224,7 @@ def draw():
         flipped, drop = flip, .24 if name.endswith("Down") and flip else 0
         parts[name] = lit(weapon(STEEL, GOLD), px=5.5, gain=1.0)
     flipped, drop = False, 0
-    empty = wings(STONE)
-    empty.alpha_composite(relief(mask(shield(.86)), **{**STONE, "top": (60, 58, 62), "bottom": (30, 28, 32)}))
+    empty = relief(mask(shield(.86)), **{**STONE, "top": (60, 58, 62), "bottom": (30, 28, 32)})
     empty.alpha_composite(relief(ring(), **STONE))
     empty.alpha_composite(relief(mask(cross()), **STONE))
     empty.putalpha(empty.getchannel("A").point(lambda v: int(v * .8)))
