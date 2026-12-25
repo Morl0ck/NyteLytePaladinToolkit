@@ -91,12 +91,12 @@ if not MOCK_NO_AURAS then
 	end
 	assert(not ED.gameFailed, tostring(P.db.gameEcho and P.db.gameEcho.err))
 	assert(reads(1311703, 0) == "")
-	assert(reads(1311703, 1) == "crestField_SEAL_COMMAND crestShield", reads(1311703, 1))
-	assert(reads(1311704, 2) == "crestField_SEAL_RIGHTEOUSNESS crestShield crestWings", reads(1311704, 2))
-	assert(reads(1311703, 3) == "crestAxe crestField_SEAL_COMMAND crestGlow crestShield crestWings", reads(1311703, 3))
+	assert(reads(1311703, 1) == "crestShield_SEAL_COMMAND", reads(1311703, 1))
+	assert(reads(1311704, 2) == "crestShield_SEAL_RIGHTEOUSNESS crestWings", reads(1311704, 2))
+	assert(reads(1311703, 3) == "crestAxe crestGlow crestShield_SEAL_COMMAND crestWings", reads(1311703, 3))
 	-- Read from real buffs on 2026-12-24.
-	assert(reads(1328198, 1) == "crestField_SEAL_LIGHT crestShield", "Echo of Light: " .. reads(1328198, 1))
-	assert(reads(1328206, 2) == "crestField_SEAL_WISDOM crestShield crestWings", "Echo of Wisdom: " .. reads(1328206, 2))
+	assert(reads(1328198, 1) == "crestShield_SEAL_LIGHT", "Echo of Light: " .. reads(1328198, 1))
+	assert(reads(1328206, 2) == "crestShield_SEAL_WISDOM crestWings", "Echo of Wisdom: " .. reads(1328206, 2))
 	s.crestDown = true
 	ST:UpdateEcho()
 	assert(reads(1311703, 3):find("crestAxeDown ", 1, true) and not reads(1311703, 3):find("crestAxe ", 1, true), "flipped live")

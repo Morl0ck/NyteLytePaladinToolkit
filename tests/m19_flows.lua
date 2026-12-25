@@ -43,13 +43,13 @@ end
 P.GameAuras.IsCertain = realCertain
 
 -- The report for bug hunting: no names of other players in it.
-P.db.procLog = { { t = 1, echoGuess = "Seal of Command x2", echoReal = "Echo of Command x3", trail = "0.0 swing, 0.1 hit -> Command x1" } }
+P.db.procLog = { { t = 1, echoGuess = "Seal of Command x2", echoReal = "Echo of Command x3", echoId = 1311703, trail = "0.0 swing, 0.1 hit -> Command x1" } }
 local shown
 local realShow = P.CopyWindow.Show
 P.CopyWindow.Show = function(_, _, text) shown = text end
 SlashCmdList.NYTELYTEPALADINTOOLKIT("echo")
 P.CopyWindow.Show = realShow
-assert(shown and shown:find("Echo of Command x3", 1, true) and shown:find("0.0 swing", 1, true), "report")
+assert(shown and shown:find("Echo of Command x3 (1311703)", 1, true) and shown:find("SEAL_JUSTICE 1311705 =", 1, true) and shown:find("0.0 swing", 1, true), "report")
 
 AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook = unpack(kept, 1, 6)
 P.SpecProfile.GetSpec = realSpec

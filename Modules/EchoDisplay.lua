@@ -213,6 +213,25 @@ end
 -- How far the wings come in from the sides and the weapon falls into place.
 local SIDE, DROP = 40, 72
 
+-- The Echo's IDs per Seal, with those learned in game, and the ones whose Seal
+-- isn't known.
+local function echoIds()
+	local bySeal, others = {}, {}
+	local known = {}
+	for seal, id in pairs(ECHO_OF) do
+		bySeal[seal], known[id] = { [id] = true }, true
+	end
+	for id in pairs(PK.GameAuras:IDs("ECHO")) do
+		if not known[id] then
+			local name = PK.Compat.GetSpellName(id)
+			local of = type(name) == "string" and not PK.Compat.IsSecret(name) and name:match("^Echo of (.+)$")
+			local ids = of and bySeal[AS.SealKey({ name = "Seal of " .. of })] or others
+			ids[id] = true
+		end
+	end
+	return bySeal, others
+end
+
 -- One container per piece. On its own, so the other looks don't depend on it:
 -- all of it or none. With glide, the wings and the weapon hang on bars the game
 -- moves by the real stacks (it never tells us how many there are, not even out
@@ -221,12 +240,18 @@ local function buildCrest(glide)
 	local function picture(key, name, from)
 		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from }
 	end
-	local shield, weapons = { picture("crestShield", "Shield") }, {}
-	shield[1].level = 2
-	for seal, id in pairs(ECHO_OF) do
-		local field = picture("crestField_" .. seal, "Field")
-		field.ids, field.tint, field.level = { [id] = true }, TINT[seal], 1
-		shield[#shield + 1] = field
+	-- A shield per Seal, not one for all: the game plays the stamp when a button
+	-- gets shown, and one that goes on to the next Seal's Echo stays shown.
+	local shield, weapons = {}, {}
+	local bySeal, others = echoIds()
+	for seal, ids in pairs(bySeal) do
+		local s = picture("crestShield_" .. seal, "Field")
+		s.ids, s.tint, s.cover = ids, TINT[seal], MEDIA .. "CrestShield"
+		shield[#shield + 1] = s
+	end
+	if next(others) then
+		shield[#shield + 1] = picture("crestShield", "Shield")
+		shield[#shield].ids = others
 	end
 	for _, name in pairs(WEAPONS) do
 		for _, way in ipairs({ "", "Down" }) do
@@ -286,7 +311,7 @@ function E.Glides()
 	return gameCrest ~= nil and gameCrest.shield.glides or false
 end
 function E.Stamp()
-	local shield = gameCrest and gameCrest.shield.slots.crestShield
+	local shield = gameCrest and gameCrest.shield.slots.crestShield_SEAL_COMMAND
 	return tostring(shield and shield.stamped or false):sub(1, 200)
 end
 
@@ -508,11 +533,23 @@ end
 PK:RegisterCommand("echo", function()
 	local out = { ("Toolkit %s, look %s, animate %s, glides %s, stamp %s, drawn by the game %s"):format(PK.version, look(),
 		tostring(settings().crestAnimate), tostring(E.Glides()), E.Stamp(), tostring(E.GameDraws())) }
+	local function named(label, id)
+		out[#out + 1] = ("%s %d = %s"):format(label, id, tostring(PK.Compat.GetSpellName(id)))
+	end
+	local bySeal, others = echoIds()
+	for seal, ids in pairs(bySeal) do
+		for id in pairs(ids) do
+			named(seal, id)
+		end
+	end
+	for id in pairs(others) do
+		named("other", id)
+	end
 	local rows = PK.db.procLog or {}
 	for i = #rows, math.max(1, #rows - 4), -1 do
 		local r = rows[i]
 		out[#out + 1] = ("\n--- ours: %s | real: %s | Seal: %s / %s | group: %s | swing: %s\n%s"):format(tostring(r.echoGuess),
-			tostring(r.echoReal), tostring(r.sealGuess), tostring(r.sealReal), tostring(r.group), tostring(r.swingSpeed),
+			tostring(r.echoReal) .. (r.echoId and " (" .. r.echoId .. ")" or ""), tostring(r.sealGuess), tostring(r.sealReal), tostring(r.group), tostring(r.swingSpeed),
 			tostring(r.trail))
 	end
 	PK.CopyWindow:Show(PK.displayName .. " - Echo", table.concat(out, "\n"))

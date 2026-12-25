@@ -217,6 +217,7 @@ function AS:CheckPredictions(real)
 		t = time(), hits = self.hitStats.hits, crits = self.hitStats.crits,
 		echoGuess = e and (tostring(e.sealName) .. " x" .. stacksOf(e)) or nil,
 		echoReal = realEcho and (realEcho.name .. " x" .. stacksOf(realEcho)) or nil,
+		echoId = realEcho and realEcho.spellID or nil,
 		trail = self.hitStats.trail and table.concat(self.hitStats.trail, ", ") or nil,
 		swingSpeed = self.swingSpeed,
 		vengGuess = v and stacksOf(v) or nil,

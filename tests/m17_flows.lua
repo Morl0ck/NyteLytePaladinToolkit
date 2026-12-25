@@ -9,6 +9,7 @@ local ED, ST, AS = P.EchoDisplay, P.modules.SealTracker, P.AuraService
 local s = P.Config:GetModuleSettings("SealTracker")
 assert(P.Config.BuildDefaults().moduleSettings.SealTracker.crestAnimate == true, "on by default")
 local realCreate, realSpec, realEnum, realCertain = CreateFrame, P.SpecProfile.GetSpec, Enum, P.GameAuras.IsCertain
+local realIDs, realName = P.GameAuras.IDs, P.Compat.GetSpellName
 local kept = { AS.auras, AS.frozen, AS.predictedSeal, AS.echo, AS.twist, s.echoLook, s.crestWeapon, s.crestDown }
 P.SpecProfile.GetSpec = function() return "ret" end
 Enum = setmetatable({ StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 } }, { __index = realEnum })
@@ -27,7 +28,7 @@ CreateFrame = function(kind, name, parent, template)
 			end
 			b.SetPoint = function(_, _, _, _, x, y) placed[key] = { x, y } end
 			b.SetSize = function(_, w, h) b.w, b.h = w, h end
-			slots[key] = b
+			slots[key], b.ids = b, opts.candidateFilters.includeSpellIDs
 			b.CreateAnimationGroup = function()
 				local g = { kinds = {} }
 				g.CreateAnimation = function(_, kind)
@@ -57,6 +58,15 @@ local function build(fresh)
 	ST:UpdateEcho()
 	assert(not ED.gameFailed and slots.crestSword, "crest built: " .. tostring(P.db.gameEcho.err))
 end
+-- Two Echoes learned in game: one of a Seal we know under another ID, one we don't.
+P.GameAuras.IDs = function(self, key)
+	local ids = realIDs(self, key)
+	if key == "ECHO" then ids[999001], ids[999002] = true, true end
+	return ids
+end
+P.Compat.GetSpellName = function(id)
+	return id == 999001 and "Echo of Justice" or id == 999002 and "Echo of Something" or realName(id)
+end
 build(true)
 local drop, left, right = slots.crestWeaponGlide, slots.crestWingLeftGlide, slots.crestWingRightGlide
 assert(drop and left and right and drop.on ~= false and left.on ~= false and right.on ~= false, "a gliding bar each")
@@ -73,8 +83,22 @@ assert(slots.crestSword.options.minApplications == 3 and slots.crestWingLeft.opt
 	and slots.crestWingRight.options.minApplications == 2 and not slots.crestWings,
 	"and the pieces themselves only show from there")
 
--- The shield stamps in when the game shows the Echo, the color of its Seal too.
-for _, key in ipairs({ "crestShield", "crestField_SEAL_COMMAND", "crestField_SEAL_JUSTICE" }) do
+-- The shield stamps in when the game shows the Echo. One per Seal: a button that
+-- goes from one Seal's Echo to the next was shown all along and doesn't play
+-- (seen 2026-12-24: "didn't see the stamping all the time").
+local shields = {}
+for key, b in pairs(slots) do
+	if key:find("^crestShield") then
+		for id in pairs(b.ids) do
+			assert(not shields[id], "two shields for " .. id)
+			shields[id] = key
+		end
+	end
+end
+assert(shields[1311703] == "crestShield_SEAL_COMMAND" and shields[1311705] == "crestShield_SEAL_JUSTICE", "one per Seal")
+assert(shields[999001] == "crestShield_SEAL_JUSTICE", "another ID of a known Seal")
+assert(shields[999002] == "crestShield", "an unknown Echo gets a plain one")
+for _, key in ipairs({ "crestShield", "crestShield_SEAL_COMMAND", "crestShield_SEAL_JUSTICE" }) do
 	assert(slots[key].shown and slots[key].shown.kinds.Scale and slots[key].shown.kinds.Alpha, key .. " stamps in")
 end
 assert(not slots.crestSword.shown and not slots.crestWingLeft.shown, "the others wait for their stack")
@@ -87,7 +111,7 @@ assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by ou
 s.crestAnimate = false
 build()
 assert(not slots.crestWeaponGlide and not slots.crestWingLeftGlide and slots.crestWings, "off: no gliding, wings in one piece")
-assert(not slots.crestShield.shown and ED.Stamp() == "false", "and no stamp")
+assert(not slots.crestShield_SEAL_COMMAND.shown and ED.Stamp() == "false", "and no stamp")
 s.crestAnimate, refuses, noStamp = true, true, true
 build()
 assert(ED.Stamp():find("refused", 1, true), "the shield just appears, and the report says why")
@@ -97,6 +121,7 @@ Enum = realEnum
 build(true)
 assert(ED.HasGameCrest() and not ED.Glides(), "no such option: likewise")
 
+P.GameAuras.IDs, P.Compat.GetSpellName = realIDs, realName
 CreateFrame, P.SpecProfile.GetSpec, P.GameAuras.IsCertain = realCreate, realSpec, realCertain
 ED.DropGame()
 ED.gameLook = nil

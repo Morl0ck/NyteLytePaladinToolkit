@@ -405,7 +405,7 @@ local function addStamp(button, slot)
 	slot.stamped = ok or tostring(err)
 end
 
--- slot.level puts it above others in the same spot, slot.tint colors it.
+-- slot.tint colors it, slot.cover is a second picture over it, in its own colors.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
 function DRESS.symbol(button, slot)
@@ -416,12 +416,6 @@ function DRESS.symbol(button, slot)
 		host:SetAllPoints()
 		host:SetStatusBarTexture(WHITE)
 		host:SetStatusBarColor(0, 0, 0, 0)
-	elseif slot.level then
-		host = CreateFrame("Frame", nil, button)
-		host:SetAllPoints()
-	end
-	if slot.level then
-		host:SetFrameLevel((button:GetFrameLevel() or 1) + slot.level)
 	end
 	if slot.text then
 		PK.Theme.Text(host, slot.text, "title", slot.color, "OVERLAY", "OUTLINE"):SetPoint("CENTER")
@@ -441,6 +435,11 @@ function DRESS.symbol(button, slot)
 		end
 		if slot.tint then
 			t:SetVertexColor(unpack(slot.tint))
+		end
+		if slot.cover then
+			local cover = host:CreateTexture(nil, "ARTWORK", nil, 1)
+			cover:SetTexture(slot.cover)
+			cover:SetAllPoints()
 		end
 		if slot.add then
 			t:SetBlendMode("ADD") -- light, for glows
