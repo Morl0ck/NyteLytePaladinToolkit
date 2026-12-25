@@ -15,7 +15,7 @@ Enum = setmetatable({ StatusBarInterpolation = { Immediate = 0, ExponentialEaseO
 s.echoLook, s.crestWeapon, s.crestDown = "crest", "sword", false
 AS.auras, AS.frozen, AS.echo = {}, false, nil
 
-local slots, refuses, placed
+local slots, refuses, placed, noStamp
 CreateFrame = function(kind, name, parent, template)
 	local f = realCreate(kind, name, parent, template)
 	if kind == "AuraContainer" then
@@ -28,6 +28,19 @@ CreateFrame = function(kind, name, parent, template)
 			b.SetPoint = function(_, _, _, _, x, y) placed[key] = { x, y } end
 			b.SetSize = function(_, w, h) b.w, b.h = w, h end
 			slots[key] = b
+			b.CreateAnimationGroup = function()
+				local g = { kinds = {} }
+				g.CreateAnimation = function(_, kind)
+					assert(not b.shown, "added before it is handed over")
+					g.kinds[kind] = true
+					return setmetatable({}, { __index = function() return function() end end })
+				end
+				return g
+			end
+			b.AddAuraShownAnimation = function(_, g)
+				assert(not noStamp, "refused")
+				b.shown = g
+			end
 			opts.initializeFrame(b)
 		end
 		f.SetAuraSlotEnabled = function(_, key, on) slots[key].on = on end
@@ -60,6 +73,13 @@ assert(slots.crestSword.options.minApplications == 3 and slots.crestWingLeft.opt
 	and slots.crestWingRight.options.minApplications == 2 and not slots.crestWings,
 	"and the pieces themselves only show from there")
 
+-- The shield stamps in when the game shows the Echo, the color of its Seal too.
+for _, key in ipairs({ "crestShield", "crestField_SEAL_COMMAND", "crestField_SEAL_JUSTICE" }) do
+	assert(slots[key].shown and slots[key].shown.kinds.Scale and slots[key].shown.kinds.Alpha, key .. " stamps in")
+end
+assert(not slots.crestSword.shown and not slots.crestWingLeft.shown, "the others wait for their stack")
+assert(ED.Stamp() == "true", "in the report: " .. ED.Stamp())
+
 -- Nothing is left that our own count could set off.
 assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by our own count")
 
@@ -67,10 +87,12 @@ assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by ou
 s.crestAnimate = false
 build()
 assert(not slots.crestWeaponGlide and not slots.crestWingLeftGlide and slots.crestWings, "off: no gliding, wings in one piece")
-s.crestAnimate, refuses = true, true
+assert(not slots.crestShield.shown and ED.Stamp() == "false", "and no stamp")
+s.crestAnimate, refuses, noStamp = true, true, true
 build()
+assert(ED.Stamp():find("refused", 1, true), "the shield just appears, and the report says why")
 assert(ED.HasGameCrest() and not ED.Glides(), "refused: the game still draws the crest")
-refuses = nil
+refuses, noStamp = nil, nil
 Enum = realEnum
 build(true)
 assert(ED.HasGameCrest() and not ED.Glides(), "no such option: likewise")

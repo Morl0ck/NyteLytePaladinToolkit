@@ -233,6 +233,9 @@ local function buildCrest(glide)
 			weapons[#weapons + 1] = picture("crest" .. name .. way, name .. way, MAX)
 		end
 	end
+	for _, slot in ipairs(shield) do
+		slot.stamp = settings().crestAnimate
+	end
 	local glow = picture("crestGlow", "Glow", MAX)
 	glow.size, glow.add = CREST_GLOW, true
 	local wings = { picture("crestWings", "Wings", 2) }
@@ -281,6 +284,10 @@ function E.HasGameCrest()
 end
 function E.Glides()
 	return gameCrest ~= nil and gameCrest.shield.glides or false
+end
+function E.Stamp()
+	local shield = gameCrest and gameCrest.shield.slots.crestShield
+	return tostring(shield and shield.stamped or false):sub(1, 200)
 end
 
 local function buildGame()
@@ -499,8 +506,8 @@ end
 
 -- /ptk echo: the last fights' swings, hits and counts, to copy into a report.
 PK:RegisterCommand("echo", function()
-	local out = { ("Toolkit %s, look %s, animate %s, glides %s, drawn by the game %s"):format(PK.version, look(),
-		tostring(settings().crestAnimate), tostring(E.Glides()), tostring(E.GameDraws())) }
+	local out = { ("Toolkit %s, look %s, animate %s, glides %s, stamp %s, drawn by the game %s"):format(PK.version, look(),
+		tostring(settings().crestAnimate), tostring(E.Glides()), E.Stamp(), tostring(E.GameDraws())) }
 	local rows = PK.db.procLog or {}
 	for i = #rows, math.max(1, #rows - 4), -1 do
 		local r = rows[i]

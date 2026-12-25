@@ -386,6 +386,25 @@ function DRESS.glide(button, slot)
 		interpolation = Enum.StatusBarInterpolation.ExponentialEaseOut })
 end
 
+-- slot.stamp: comes down from close up whenever the game shows the buff. The
+-- game plays it (12.1.5's "shown" trigger); without that it just appears.
+local function addStamp(button, slot)
+	local ok, err = pcall(function()
+		local ag = button:CreateAnimationGroup()
+		local fade, scale = ag:CreateAnimation("Alpha"), ag:CreateAnimation("Scale")
+		fade:SetFromAlpha(0)
+		fade:SetToAlpha(1)
+		fade:SetDuration(0.2)
+		scale:SetOrigin("CENTER", 0, 0)
+		scale:SetScaleFrom(1.55, 1.55)
+		scale:SetScaleTo(1, 1)
+		scale:SetDuration(0.3)
+		scale:SetSmoothing("OUT")
+		button:AddAuraShownAnimation(ag) -- last: it belongs to the game from here on
+	end)
+	slot.stamped = ok or tostring(err)
+end
+
 -- slot.level puts it above others in the same spot, slot.tint colors it.
 -- One picture (slot.texture) or word (slot.text, slot.color), from slot.frameAt stacks or, without it,
 -- whenever the buff is up.
@@ -426,6 +445,9 @@ function DRESS.symbol(button, slot)
 		if slot.add then
 			t:SetBlendMode("ADD") -- light, for glows
 		end
+	end
+	if slot.stamp then
+		addStamp(button, slot)
 	end
 	if slot.frameAt then
 		button:SetApplicationBar(host, { minApplications = slot.frameAt, maxApplications = slot.frameAt + 1 })
