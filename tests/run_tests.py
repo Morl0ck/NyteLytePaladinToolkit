@@ -319,7 +319,7 @@ def main():
                 failed += 0 if ok else 1
                 continue
             lua.execute(CHECKS)
-            for extra in ("m1_flows.lua", "m2_flows.lua", "m3_flows.lua", "m4_flows.lua", "m5_flows.lua", "m6_flows.lua", "m7_flows.lua", "m8_flows.lua", "m9_flows.lua", "m10_flows.lua", "m11_flows.lua", "m12_flows.lua", "m13_flows.lua", "m14_flows.lua", "m15_flows.lua", "m16_flows.lua", "m17_flows.lua", "m18_flows.lua", "m19_flows.lua", "m20_flows.lua",
+            for extra in ("m1_flows.lua", "m2_flows.lua", "m3_flows.lua", "m4_flows.lua", "m5_flows.lua", "m6_flows.lua", "m7_flows.lua", "m8_flows.lua", "m9_flows.lua", "m10_flows.lua", "m11_flows.lua", "m12_flows.lua", "m13_flows.lua", "m14_flows.lua", "m15_flows.lua", "m16_flows.lua", "m17_flows.lua", "m18_flows.lua", "m19_flows.lua", "m20_flows.lua", "m21_flows.lua",
                           "logic_spec.lua"):
                 lua.execute(read(os.path.join(ROOT, "tests", extra)))
             r = lua.globals().RESULT
@@ -395,6 +395,10 @@ def main():
         return max(cols) - min(cols)
     empty, lit = width("EchoCrestEmpty"), width("EchoCrestShield")
     ok = empty <= lit + 4 and width("EchoCrestMask") < width("EchoCrestRim") <= lit
+    for emblem in ("Medallion", "Wrath", "Libram", "Scales", "Helm"):  # all pictures there, the unlit one no wider
+        ok = ok and width(f"Echo{emblem}Empty") <= width(f"Echo{emblem}Shield") + 4 < width(f"Echo{emblem}Wings")
+        ok = ok and width(f"Echo{emblem}Field") > 0
+        ok = ok and (emblem == "Helm" or width(f"Echo{emblem}Mask") < width(f"Echo{emblem}Rim"))
     print(("[PASS] " if ok else "[FAIL] ") + "unlit crest is just the shield: %d wide, lit %d" % (empty, lit))
     if not ok:
         failed += 1

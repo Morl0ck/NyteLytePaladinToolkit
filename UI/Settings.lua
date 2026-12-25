@@ -79,7 +79,7 @@ S.SECTIONS = {
 		flag(L["Holy: Seal reminders (Light on bosses, Wisdom at low mana)"], "SealTracker", "holySealReminders"),
 		flag(L["Echo stacks (Ret)"], "SealTracker", "showEcho"),
 		flag(L["Switch / Attack text above them"], "SealTracker", "echoPrompt", true),
-		flag(L["Crest: the Seal's spell icon on the shield"], "SealTracker", "crestIcon", true),
+		flag(L["Crest: the Seal's spell icon in the middle"], "SealTracker", "crestIcon", true),
 		flag(L["Crest: turn the weapon upside down"], "SealTracker", "crestDown", true),
 		flag(L["Crest: animate it as it grows"], "SealTracker", "crestAnimate", true),
 	} },
@@ -390,9 +390,11 @@ local EXTRA = {}
 function EXTRA.seals(c, parent)
 	c.place(PK.NC:CreateDropdown(parent, L["Echo look"], function()
 		return { { value = "suns", text = L["Glowing suns"] }, { value = "icon", text = L["Icon with glow"] },
-			{ value = "crest", text = L["Holy crest"] } }
+			{ value = "crest", text = L["Holy crest"] }, { value = "medallion", text = L["Seal of Judgement"] },
+			{ value = "wrath", text = L["Avenging Wrath"] }, { value = "libram", text = L["Libram of Vengeance"] },
+			{ value = "scales", text = L["Scales of Justice"] }, { value = "helm", text = L["Crusader's Helm"] } }
 	end, function()
-		return PK.EchoDisplay.Look()
+		return PK.EchoDisplay.Picked()
 	end, function(v)
 		ms("SealTracker").echoLook = v
 		PK:Fire("PK_SETTINGS_CHANGED")

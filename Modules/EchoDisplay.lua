@@ -2,7 +2,7 @@ local _, PK = ...
 
 -- Unsealed Wrath's Echo stacks (Ret), in a movable frame of their own. Part
 -- of the Seal Tracker module (it switches this on, off and updates it).
--- Three looks (option echoLook):
+-- Looks (option echoLook):
 --   "suns"  three suns in rising steps, bottom left to top right, that light
 --           up with each stack and glow together at three; the Seal the Echo
 --           holds and the seconds left sit under the steps.
@@ -11,6 +11,8 @@ local _, PK = ...
 --   "crest" a stone crest that comes alive: the shield, in the color of the
 --           Echo's Seal, the wings, then the weapon (options crestWeapon and
 --           crestDown) in rays of light. Art: tools/make_crest_art.py.
+--   "medallion", "wrath", "libram", "scales", "helm"  the same with another
+--           emblem (EMBLEMS below). Art: tools/make_emblem_art.py.
 -- The game draws them (UI/GameAuras.lua), exact in combat. Our own guess
 -- draws the same looks when the game's version isn't available.
 -- Above them (option echoPrompt): "Switch" at three stacks, then "Attack" once
@@ -45,6 +47,17 @@ local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNES
 	SEAL_LIGHT = 1328198, SEAL_WISDOM = 1328206 }
 local TINT = { SEAL_FURY = { 0.90, 0.18, 0.22 }, SEAL_COMMAND = { 1, 0.42, 0.12 }, SEAL_RIGHTEOUSNESS = { 1, 0.84, 0.30 },
 	SEAL_JUSTICE = { 0.30, 0.55, 1 }, SEAL_LIGHT = { 1, 1, 0.94 }, SEAL_WISDOM = { 0.20, 0.85, 0.75 } }
+-- Each emblem's pictures (Media/Echo<art>*). icon: size and height of the spell
+-- icon in it, as parts of the picture (nil: no room for one). behind: the weapon
+-- rises behind it.
+local EMBLEMS = {
+	crest = { art = "Crest", icon = { 0.41, -0.04 } },
+	medallion = { art = "Medallion", icon = { 0.29, -0.024 } },
+	wrath = { art = "Wrath", icon = { 0.212, 0.008 } },
+	libram = { art = "Libram", icon = { 0.192, -0.016 } },
+	scales = { art = "Scales", icon = { 0.204, -0.016 } },
+	helm = { art = "Helm", behind = true },
+}
 local WEAPONS = { hammer = "Hammer", axe = "Axe", sword = "Sword" }
 
 local function settings()
@@ -53,9 +66,22 @@ end
 
 local function look()
 	local l = settings().echoLook
-	return (l == "icon" or l == "crest") and l or "suns"
+	return EMBLEMS[l] and "crest" or l == "icon" and l or "suns"
 end
 E.Look = look
+
+-- As picked in the settings: which emblem, not just "crest".
+function E.Picked()
+	return look() == "crest" and settings().echoLook or look()
+end
+
+local function emblem()
+	return EMBLEMS[settings().echoLook] or EMBLEMS.crest
+end
+
+local function art(part)
+	return MEDIA .. emblem().art .. part
+end
 
 -- Width and height of the look in use.
 local function lookSize()
@@ -101,12 +127,10 @@ local function build()
 	end
 	E.BuildCrestFrames()
 	E.crest = {}
+	E.icons = {} -- [art] = our own spell icon in it
 	local on = { empty = "all", wings = "wings", field = "shield", shield = "shield", weapon = "weapon" }
 	for i, part in ipairs({ "empty", "wings", "field", "shield", "weapon" }) do
 		local t = E.parts[on[part]]:CreateTexture(nil, "ARTWORK", nil, i)
-		if part ~= "weapon" then
-			t:SetTexture(MEDIA .. "Crest" .. part:sub(1, 1):upper() .. part:sub(2))
-		end
 		t:SetSize(CREST, CREST)
 		t:SetPoint("CENTER")
 		t:Hide()
@@ -243,7 +267,7 @@ end
 
 -- What the crest is built from: a change needs a new one.
 local function crestParts()
-	return tostring(settings().crestAnimate) .. tostring(settings().crestIcon)
+	return emblem().art .. tostring(settings().crestAnimate) .. tostring(settings().crestIcon)
 end
 
 -- One container per piece. On its own, so the other looks don't depend on it:
@@ -251,8 +275,8 @@ end
 -- moves by the real stacks (it never tells us how many there are, not even out
 -- of combat: seen 2026-12-24). The bar is a stack away from its end just before.
 local function buildCrest(glide)
-	local function picture(key, name, from)
-		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = MEDIA .. "Crest" .. name, frameAt = from }
+	local function picture(key, texture, from)
+		return { key = key, ids = "ECHO", kind = "symbol", size = CREST, texture = texture, frameAt = from }
 	end
 	-- A shield per Seal, not one for all: the game plays the stamp when a button
 	-- gets shown, and one that goes on to the next Seal's Echo stays shown.
@@ -260,15 +284,15 @@ local function buildCrest(glide)
 	local function shields(key, stamp)
 		local out = {}
 		for seal, ids in pairs(bySeal) do
-			local s = picture(key .. "_" .. seal, "Field")
-			s.icon = settings().crestIcon and E.SealIcon(seal) or nil
-			s.mask = MEDIA .. "CrestMask"
+			local s = picture(key .. "_" .. seal, art("Field"))
+			s.icon = settings().crestIcon and emblem().icon and E.SealIcon(seal) or nil
+			s.mask, s.iconAt = art("Mask"), emblem().icon
 			s.ids, s.tint, s.stamp = ids, TINT[seal], stamp
-			s.cover = MEDIA .. (s.icon and "CrestRim" or "CrestShield")
+			s.cover = art(s.icon and "Rim" or "Shield")
 			out[#out + 1] = s
 		end
 		if next(others) then
-			local s = picture(key, "Shield")
+			local s = picture(key, art("Shield"))
 			s.ids, s.stamp = others, stamp
 			out[#out + 1] = s
 		end
@@ -277,18 +301,18 @@ local function buildCrest(glide)
 	local weapons = {}
 	for _, name in pairs(WEAPONS) do
 		for _, way in ipairs({ "", "Down" }) do
-			weapons[#weapons + 1] = picture("crest" .. name .. way, name .. way, MAX)
+			weapons[#weapons + 1] = picture("crest" .. name .. way, MEDIA .. "Crest" .. name .. way, MAX)
 		end
 	end
-	local glow = picture("crestGlow", "Glow", MAX)
+	local glow = picture("crestGlow", MEDIA .. "CrestGlow", MAX)
 	glow.size, glow.add = CREST_GLOW, true
-	local wings = { picture("crestWings", "Wings", 2) }
+	local wings = { picture("crestWings", art("Wings"), 2) }
 	if glide then
 		wings = {}
 		for side, x in pairs({ Left = CREST_W / 2 - SIDE * 2, Right = CREST_W / 2 }) do
 			local bar = { key = "crestWing" .. side .. "Glide", ids = "ECHO", kind = "glide", size = SIDE * 2, height = 2,
 				full = 2, from = side:upper(), x = x }
-			local wing = picture("crestWing" .. side, "Wings", 2)
+			local wing = picture("crestWing" .. side, art("Wings"), 2)
 			wing.glide, wing.half = bar, side:upper()
 			wings[#wings + 1] = bar
 			wings[#wings + 1] = wing
@@ -302,7 +326,7 @@ local function buildCrest(glide)
 	end
 	gameCrest = {}
 	local displays = { { "glow", 4, { glow } }, { "wings", 6, wings }, { "still", 10, shields("crestShield") },
-		{ "weapon", 20, weapons } }
+		{ "weapon", emblem().behind and 0 or 20, weapons } }
 	if settings().crestAnimate then
 		displays[#displays + 1] = { "stamping", 10, shields("crestStamp", true) }
 	end
@@ -506,6 +530,12 @@ end
 function E:UpdateCrest(echo, stacks)
 	local c = self.crest
 	stacks = echo and stacks or 0
+	if self.dressed ~= emblem().art then
+		self.dressed = emblem().art
+		c.empty:SetTexture(art("Empty"))
+		c.wings:SetTexture(art("Wings"))
+		c.field:SetTexture(art("Field"))
+	end
 	c.field:SetShown(stacks >= 1)
 	c.shield:SetShown(stacks >= 1)
 	c.wings:SetShown(stacks >= 2)
@@ -515,16 +545,17 @@ function E:UpdateCrest(echo, stacks)
 		c.weapon:SetTexture(MEDIA .. "Crest" .. E.Weapon())
 		local seal = AS.SealKey({ name = AS.EchoSeal(echo) })
 		c.field:SetVertexColor(unpack(TINT[seal] or TINT.SEAL_RIGHTEOUSNESS))
-		local icon = settings().crestIcon and seal and E.SealIcon(seal) or nil
-		if icon and not c.icon then
-			c.icon = PK.GameAuras.AddCutIcon(E.parts.shield, CREST, MEDIA .. "CrestMask")
-			c.icon:SetDrawLayer("ARTWORK", 4) -- between field and rim
+		local icon = settings().crestIcon and emblem().icon and seal and E.SealIcon(seal) or nil
+		local name = emblem().art
+		if icon and not self.icons[name] then
+			self.icons[name] = PK.GameAuras.AddCutIcon(E.parts.shield, CREST, art("Mask"), emblem().icon)
+			self.icons[name]:SetDrawLayer("ARTWORK", 4) -- between field and rim
 			c.shield:SetDrawLayer("ARTWORK", 5)
 		end
-		if c.icon then
-			c.icon:SetTexture(icon)
+		for of, t in pairs(self.icons) do
+			t:SetTexture(of == name and icon or nil)
 		end
-		c.shield:SetTexture(MEDIA .. (icon and "CrestRim" or "CrestShield"))
+		c.shield:SetTexture(art(icon and "Rim" or "Shield"))
 	end
 end
 

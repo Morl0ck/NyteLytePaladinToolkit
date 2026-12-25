@@ -368,12 +368,13 @@ function GA:CanGlide()
 	return Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut ~= nil or false
 end
 
--- A spell icon in the crest's shield (a bit below the middle of a picture of
--- `size`), cut to its shape. The caller sets the icon.
-function GA.AddCutIcon(host, size, shape)
+-- A spell icon in the middle of the crest's emblem (a picture of
+-- `size`), cut to its shape. at: its size and height, as parts of the picture.
+-- The caller sets the icon.
+function GA.AddCutIcon(host, size, shape, at)
 	local t = host:CreateTexture(nil, "ARTWORK", nil, 1)
-	t:SetSize(size * 0.41, size * 0.41)
-	t:SetPoint("CENTER", 0, -size * 0.04)
+	t:SetSize(size * at[1], size * at[1])
+	t:SetPoint("CENTER", 0, size * at[2])
 	t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	local mask = host:CreateMaskTexture()
 	mask:SetTexture(shape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -453,7 +454,7 @@ function DRESS.symbol(button, slot)
 			t:SetVertexColor(unpack(slot.tint))
 		end
 		if slot.icon then
-			GA.AddCutIcon(host, slot.size, slot.mask):SetTexture(slot.icon)
+			GA.AddCutIcon(host, slot.size, slot.mask, slot.iconAt):SetTexture(slot.icon)
 		end
 		if slot.cover then
 			local cover = host:CreateTexture(nil, "ARTWORK", nil, 2)

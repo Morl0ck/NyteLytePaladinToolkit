@@ -22,7 +22,7 @@ Protection or Retribution**, with every part switchable per spec.
   in the last 5 seconds in combat. A thin bar under it fills up until your
   next auto-attack. For
   Retribution it also shows your **Echo** stacks as three suns that
-  light up (or the plain icon, or a holy crest with your choice of weapon), in a frame you can move on its own. Text
+  light up (or the plain icon, or a holy crest or one of five other emblems with your choice of weapon), in a frame you can move on its own. Text
   above them says **Switch** at three stacks and **Attack** once you've cast
   another Seal.
 - **Cooldown HUD:** a row of your spec's cooldowns with swipes that work in

@@ -6,7 +6,9 @@
   shield in the color of its Seal, the second its wings, the third a hammer,
   battle axe or sword in rays of light. Pick "Holy crest" under Echo look in
   the settings (Seals), your weapon below it, turn it upside down if you
-  like, or put the Seal's own spell icon on the shield. In combat the shield stamps in, the wings come in from the sides and
+  like, or put the Seal's own spell icon in the middle. Five other
+  emblems work the same way: Seal of Judgement, Avenging Wrath, Libram of
+  Vengeance, Scales of Justice and Crusader's Helm. In combat the shield stamps in, the wings come in from the sides and
   the weapon drops into place, moved by the game itself by your real stacks
   (can be turned off).
 - **Backup Blessing:** when another paladin already gave someone the Blessing
