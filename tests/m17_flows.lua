@@ -98,11 +98,20 @@ end
 assert(shields[1311703] == "crestShield_SEAL_COMMAND" and shields[1311705] == "crestShield_SEAL_JUSTICE", "one per Seal")
 assert(shields[999001] == "crestShield_SEAL_JUSTICE", "another ID of a known Seal")
 assert(shields[999002] == "crestShield", "an unknown Echo gets a plain one")
-for _, key in ipairs({ "crestShield", "crestShield_SEAL_COMMAND", "crestShield_SEAL_JUSTICE" }) do
+for _, key in ipairs({ "crestStamp", "crestStamp_SEAL_COMMAND", "crestStamp_SEAL_JUSTICE" }) do
 	assert(slots[key].shown and slots[key].shown.kinds.Scale and slots[key].shown.kinds.Alpha, key .. " stamps in")
 end
 assert(not slots.crestSword.shown and not slots.crestWingLeft.shown, "the others wait for their stack")
 assert(ED.Stamp() == "true", "in the report: " .. ED.Stamp())
+-- The game plays it again whenever your status changes (seen 2026-12-24: after
+-- combat and while looting), so out of combat a shield without it shows.
+assert(slots.crestShield_SEAL_COMMAND and not slots.crestShield_SEAL_COMMAND.shown, "one that doesn't move")
+local function seen() return ED.parts.stamping:GetAlpha() .. " " .. ED.parts.still:GetAlpha() end
+assert(seen() == "0 1", "out of combat: still, got " .. seen())
+MOCK.fire("PLAYER_REGEN_DISABLED")
+assert(seen() == "1 0", "in combat: stamping, got " .. seen())
+MOCK.fire("PLAYER_REGEN_ENABLED")
+assert(seen() == "0 1", "and still again, got " .. seen())
 
 -- Nothing is left that our own count could set off.
 assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by our own count")
@@ -111,7 +120,10 @@ assert(not ED.Animate and not ED.Play and not ED.BuildMoves, "no movements by ou
 s.crestAnimate = false
 build()
 assert(not slots.crestWeaponGlide and not slots.crestWingLeftGlide and slots.crestWings, "off: no gliding, wings in one piece")
-assert(not slots.crestShield_SEAL_COMMAND.shown and ED.Stamp() == "false", "and no stamp")
+assert(not slots.crestStamp_SEAL_COMMAND and ED.Stamp() == "false", "and no stamp")
+MOCK.fire("PLAYER_REGEN_DISABLED")
+assert(seen() == "0 1", "the still shield in combat too, got " .. seen())
+MOCK.fire("PLAYER_REGEN_ENABLED")
 s.crestAnimate, refuses, noStamp = true, true, true
 build()
 assert(ED.Stamp():find("refused", 1, true), "the shield just appears, and the report says why")

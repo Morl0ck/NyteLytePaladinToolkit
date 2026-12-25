@@ -24,7 +24,7 @@ ED.DropGame()
 ED.gameFailed, ED.gameLook = nil, nil
 ST:UpdateEcho()
 CreateFrame = realCreate
-for _, part in ipairs({ "shield", "wings", "weapon", "glow" }) do
+for _, part in ipairs({ "still", "stamping", "wings", "weapon", "glow" }) do
 	assert(holds[ED.parts[part]], "the game's " .. part .. " is on its frame")
 end
 P.GameAuras.IsCertain = function() return true end

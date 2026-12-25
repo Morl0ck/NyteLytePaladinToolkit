@@ -38,7 +38,7 @@ local PROMPT_W, PROMPT_H = 90, 16
 
 local root, pulse, guessIcon
 local game, gameGlow
-local gameCrest -- { wings, shield, weapon, glow = display } (nil: our own guess)
+local gameCrest -- { wings, still, stamping, weapon, glow = display } (nil: our own guess)
 local gamePrompts -- { { seal, word, host, display }, ... } (nil: our own text)
 -- The Echo buff each Seal leaves.
 local ECHO_OF = { SEAL_FURY = 1311701, SEAL_COMMAND = 1311703, SEAL_RIGHTEOUSNESS = 1311704, SEAL_JUSTICE = 1311705,
@@ -159,7 +159,8 @@ local function build()
 	end
 end
 
--- One frame per piece, to stack them in order. all > wings, shield, weapon.
+-- One frame per piece, to stack them in order. still and stamping: the game's
+-- shields, one of them seen at a time (E.ShowShield).
 function E.BuildCrestFrames()
 	local base = root:GetFrameLevel() or 1
 	local function frame(parent, level)
@@ -169,7 +170,8 @@ function E.BuildCrestFrames()
 		return f
 	end
 	local all = frame(root, 1)
-	E.parts = { all = all, wings = frame(all, 2), shield = frame(all, 3), weapon = frame(all, 4) }
+	E.parts = { all = all, wings = frame(all, 2), shield = frame(all, 3), still = frame(all, 3),
+		stamping = frame(all, 3), weapon = frame(all, 4) }
 end
 
 -- Is the Echo drawn by the game right now?
@@ -242,24 +244,26 @@ local function buildCrest(glide)
 	end
 	-- A shield per Seal, not one for all: the game plays the stamp when a button
 	-- gets shown, and one that goes on to the next Seal's Echo stays shown.
-	local shield, weapons = {}, {}
 	local bySeal, others = echoIds()
-	for seal, ids in pairs(bySeal) do
-		local s = picture("crestShield_" .. seal, "Field")
-		s.ids, s.tint, s.cover = ids, TINT[seal], MEDIA .. "CrestShield"
-		shield[#shield + 1] = s
+	local function shields(key, stamp)
+		local out = {}
+		for seal, ids in pairs(bySeal) do
+			local s = picture(key .. "_" .. seal, "Field")
+			s.ids, s.tint, s.cover, s.stamp = ids, TINT[seal], MEDIA .. "CrestShield", stamp
+			out[#out + 1] = s
+		end
+		if next(others) then
+			local s = picture(key, "Shield")
+			s.ids, s.stamp = others, stamp
+			out[#out + 1] = s
+		end
+		return out
 	end
-	if next(others) then
-		shield[#shield + 1] = picture("crestShield", "Shield")
-		shield[#shield].ids = others
-	end
+	local weapons = {}
 	for _, name in pairs(WEAPONS) do
 		for _, way in ipairs({ "", "Down" }) do
 			weapons[#weapons + 1] = picture("crest" .. name .. way, name .. way, MAX)
 		end
-	end
-	for _, slot in ipairs(shield) do
-		slot.stamp = settings().crestAnimate
 	end
 	local glow = picture("crestGlow", "Glow", MAX)
 	glow.size, glow.add = CREST_GLOW, true
@@ -282,16 +286,40 @@ local function buildCrest(glide)
 		table.insert(weapons, 1, drop)
 	end
 	gameCrest = {}
-	for _, c in ipairs({ { "glow", "glow", 4, { glow } }, { "wings", "wings", 6, wings },
-		{ "shield", "shield", 10, shield }, { "weapon", "weapon", 20, weapons } }) do
-		gameCrest[c[1]] = PK.GameAuras:Create(E.parts[c[2]], c[3], c[4])
-		if not gameCrest[c[1]] then
+	local displays = { { "glow", 4, { glow } }, { "wings", 6, wings }, { "still", 10, shields("crestShield") },
+		{ "weapon", 20, weapons } }
+	if settings().crestAnimate then
+		displays[#displays + 1] = { "stamping", 10, shields("crestStamp", true) }
+	end
+	for _, d in ipairs(displays) do
+		local part = d[1]
+		gameCrest[part] = PK.GameAuras:Create(E.parts[part], d[2], d[3])
+		if not gameCrest[part] then
 			dropCrest()
 			return
 		end
 	end
-	gameCrest.shield.glides = glide
+	gameCrest.still.glides = glide
+	E.ShowShield(PK.Compat.InCombat())
 end
+
+-- The game plays the stamp again whenever your status changes (seen 2026-12-24:
+-- at the end of combat, while looting), so it is only seen in combat. Faded,
+-- never hidden: allowed at any time.
+function E.ShowShield(fighting)
+	if not E.parts then
+		return
+	end
+	local stamping = fighting and gameCrest ~= nil and gameCrest.stamping ~= nil
+	E.parts.stamping:SetAlpha(stamping and 1 or 0)
+	E.parts.still:SetAlpha(stamping and 0 or 1)
+end
+PK:RegisterEvent("PLAYER_REGEN_DISABLED", E, function()
+	E.ShowShield(true)
+end)
+PK:RegisterEvent("PLAYER_REGEN_ENABLED", E, function()
+	E.ShowShield(false)
+end)
 
 function E.BuildGameCrest()
 	dropCrest()
@@ -308,10 +336,10 @@ function E.HasGameCrest()
 	return gameCrest ~= nil
 end
 function E.Glides()
-	return gameCrest ~= nil and gameCrest.shield.glides or false
+	return gameCrest ~= nil and gameCrest.still.glides or false
 end
 function E.Stamp()
-	local shield = gameCrest and gameCrest.shield.slots.crestShield_SEAL_COMMAND
+	local shield = gameCrest and gameCrest.stamping and gameCrest.stamping.slots.crestStamp_SEAL_COMMAND
 	return tostring(shield and shield.stamped or false):sub(1, 200)
 end
 

@@ -84,7 +84,7 @@ if not MOCK_NO_AURAS then
 	local function reads(id, stacks)
 		local out = {}
 		for key, slot in pairs(slots) do
-			if key:find("^crest") and slot.on and slot.ids[id] and stacks >= slot.from then out[#out + 1] = key end
+			if key:find("^crest") and not key:find("^crestStamp") and slot.on and slot.ids[id] and stacks >= slot.from then out[#out + 1] = key end
 		end
 		table.sort(out)
 		return table.concat(out, " ")
