@@ -10,7 +10,7 @@
   emblems work the same way: Seal of Judgement, Avenging Wrath, Libram of
   Vengeance, Scales of Justice and Crusader's Helm. In combat the shield stamps in, the wings come in from the sides and
   the weapon drops into place, moved by the game itself by your real stacks
-  (can be turned off).
+  (can be turned off, the stamp also on its own with /ptk stamp).
 - **Backup Blessing:** when another paladin already gave someone the Blessing
   you're assigned, the buff button gives the next best one for their class
   instead of overwriting it, or leaves them alone if there is none. Set your

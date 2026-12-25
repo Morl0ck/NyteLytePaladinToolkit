@@ -129,6 +129,7 @@ Presets.moduleSettings = {
 		crestWeapon = "hammer", -- "hammer" | "axe" | "sword"
 		crestIcon = false, -- the Seal's spell icon in the crest instead of its color and a cross
 		crestAnimate = true, -- the crest's pieces move as they arrive
+		crestStamp = true, -- the first one too (needs crestAnimate)
 		crestDown = false, -- the crest's weapon upside down
 		echoPrompt = true, -- "Switch" / "Attack" above the Echo stacks
 		showProcs = true, -- proc stacks next to the Seal: Vengeance, Infusion of Light, Holy Shield

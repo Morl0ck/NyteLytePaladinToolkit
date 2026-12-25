@@ -110,6 +110,13 @@ local function seen() return ED.parts.stamping:GetAlpha() .. " " .. ED.parts.sti
 assert(seen() == "0 1", "out of combat: still, got " .. seen())
 MOCK.fire("PLAYER_REGEN_DISABLED")
 assert(seen() == "1 0", "in combat: stamping, got " .. seen())
+-- Its own switch, at once and in the middle of a fight; the rest keeps moving.
+local built = slots.crestStamp_SEAL_COMMAND
+SlashCmdList.NYTELYTEPALADINTOOLKIT("stamp")
+assert(s.crestStamp == false and seen() == "0 1", "/ptk stamp: off, got " .. seen())
+assert(slots.crestStamp_SEAL_COMMAND == built and ED.Glides(), "nothing is rebuilt, wings and weapon still glide")
+SlashCmdList.NYTELYTEPALADINTOOLKIT("stamp")
+assert(s.crestStamp == true and seen() == "1 0", "and on again, got " .. seen())
 MOCK.fire("PLAYER_REGEN_ENABLED")
 assert(seen() == "0 1", "and still again, got " .. seen())
 

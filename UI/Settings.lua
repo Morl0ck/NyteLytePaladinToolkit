@@ -82,6 +82,7 @@ S.SECTIONS = {
 		flag(L["Crest: the Seal's spell icon in the middle"], "SealTracker", "crestIcon", true),
 		flag(L["Crest: turn the weapon upside down"], "SealTracker", "crestDown", true),
 		flag(L["Crest: animate it as it grows"], "SealTracker", "crestAnimate", true),
+		flag(L["Crest: stamp the first stack in"], "SealTracker", "crestStamp", true),
 	} },
 	{ key = "cooldowns", label = L["Cooldowns"], module = "CooldownHUD", frames = { "CooldownHUD" }, options = {
 		flag(L["Two rows at 8+ spells"], "CooldownHUD", "twoRows"),

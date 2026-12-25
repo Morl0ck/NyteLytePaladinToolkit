@@ -217,6 +217,9 @@ L["type /reload to save it to disk (wait a second first so the addon-message tes
 L["Attack"] = "Attack"
 L["show how your Echo stacks were followed in the last fights (for bug reports)"] = "show how your Echo stacks were followed in the last fights (for bug reports)"
 L["Switch"] = "Switch"
+L["switch the stamp of the first Echo stack on or off"] = "switch the stamp of the first Echo stack on or off"
+L["The first Echo stack appears without a stamp."] = "The first Echo stack appears without a stamp."
+L["The first Echo stack stamps in."] = "The first Echo stack stamps in."
 
 -- Modules/SealTracker.lua
 L["Mana"] = "Mana"
@@ -316,6 +319,7 @@ L["Click again"] = "Click again"
 L["Cooldowns"] = "Cooldowns"
 L["Crest weapon"] = "Crest weapon"
 L["Crest: animate it as it grows"] = "Crest: animate it as it grows"
+L["Crest: stamp the first stack in"] = "Crest: stamp the first stack in"
 L["Crest: the Seal's spell icon in the middle"] = "Crest: the Seal's spell icon in the middle"
 L["Crest: turn the weapon upside down"] = "Crest: turn the weapon upside down"
 L["Crusader's Helm"] = "Crusader's Helm"

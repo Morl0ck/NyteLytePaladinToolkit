@@ -344,12 +344,16 @@ end
 
 -- The game plays the stamp again whenever your status changes (seen 2026-12-24:
 -- at the end of combat, while looting), so it is only seen in combat. Faded,
--- never hidden: allowed at any time.
+-- never hidden: allowed at any time, so option crestStamp works mid-fight.
+local inFight = false
 function E.ShowShield(fighting)
+	if fighting ~= nil then
+		inFight = fighting
+	end
 	if not E.parts then
 		return
 	end
-	local stamping = fighting and gameCrest ~= nil and gameCrest.stamping ~= nil
+	local stamping = inFight and settings().crestStamp and gameCrest ~= nil and gameCrest.stamping ~= nil
 	E.parts.stamping:SetAlpha(stamping and 1 or 0)
 	E.parts.still:SetAlpha(stamping and 0 or 1)
 end
@@ -576,6 +580,7 @@ function E:Update(draw)
 	root:Show()
 	local echo, source = AS:GetEcho()
 	self:UpdatePrompt(echo)
+	E.ShowShield()
 	-- The empty suns or stone crest: in combat as Ret, with any Echo, and while unlocked.
 	local ret = PK.SpecProfile:GetSpec() == "ret"
 	local outline = echo ~= nil or not Frames:IsLocked() or (ret and PK.Compat.InCombat() and AS:HasUnsealedWrath())
@@ -613,6 +618,13 @@ function E:Update(draw)
 	end
 	self.lit = stacks
 end
+
+PK:RegisterCommand("stamp", function()
+	local s = settings()
+	s.crestStamp = not s.crestStamp
+	PK:Fire("PK_SETTINGS_CHANGED")
+	PK:Print(s.crestStamp and L["The first Echo stack stamps in."] or L["The first Echo stack appears without a stamp."])
+end, L["switch the stamp of the first Echo stack on or off"])
 
 -- /ptk echo: the last fights' swings, hits and counts, to copy into a report.
 PK:RegisterCommand("echo", function()
