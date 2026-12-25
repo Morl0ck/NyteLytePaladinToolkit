@@ -87,6 +87,7 @@ L["Buff Sentinel (missing buffs)"] = "Buff Sentinel (missing buffs)"
 L["Cooldown bar"] = "Cooldown bar"
 L["Cooldown HUD"] = "Cooldown HUD"
 L["Echo stacks"] = "Echo stacks"
+L["Righteous Fury warning"] = "Righteous Fury warning"
 L["Seal Tracker"] = "Seal Tracker"
 L["Tank Kit"] = "Tank Kit"
 
@@ -291,7 +292,7 @@ L["Select all"] = "Select all"
 L["then Ctrl+C to copy. Esc closes."] = "then Ctrl+C to copy. Esc closes."
 
 -- UI/Frames.lua
-L["/ptk scale <sentinel|seal|echo|cd|button|tank|all> <50-200>, or /ptk scale reset"] = "/ptk scale <sentinel|seal|echo|cd|button|tank|all> <50-200>, or /ptk scale reset"
+L["/ptk scale <sentinel|seal|echo|cd|button|tank|fury|all> <50-200>, or /ptk scale reset"] = "/ptk scale <sentinel|seal|echo|cd|button|tank|fury|all> <50-200>, or /ptk scale reset"
 L["frame positions and sizes reset for %s."] = "frame positions and sizes reset for %s."
 L["frame sizes for %s:"] = "frame sizes for %s:"
 L["frame sizes reset for %s."] = "frame sizes reset for %s."

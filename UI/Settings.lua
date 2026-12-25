@@ -115,7 +115,7 @@ S.SECTIONS = {
 		flag(L["Alert after combat when someone needs a rebuff"], "BlessingManager", "postCombatAlert"),
 		flag(L["Warn when another paladin gives a class the same Blessing as you"], "BlessingManager", "warnOverlap"),
 	} },
-	{ key = "tank", label = L["Tank"], module = "TankKit", frames = { "TankKit" }, sounds = { rf = true }, options = {
+	{ key = "tank", label = L["Tank"], module = "TankKit", frames = { "TankKit", "RighteousFury" }, sounds = { rf = true }, options = {
 		flag(L["Big Righteous Fury warning"], "TankKit", "rfWarning"),
 		flag(L["Righteous Fury sound (zone-in, ready check)"], "TankKit", "rfSound"),
 	} },

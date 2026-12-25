@@ -11,8 +11,8 @@ PK.Presets = Presets
 Presets.MODULES = { "BuffSentinel", "SealTracker", "CooldownHUD", "BlessingManager", "TankKit" }
 
 -- Everything with its own movable frame: the modules, plus the Seal
--- Tracker's Echo stacks (Ret).
-Presets.FRAMES = { "BuffSentinel", "SealTracker", "Echo", "CooldownHUD", "BlessingManager", "TankKit" }
+-- Tracker's Echo stacks (Ret) and the Tank Kit's big Righteous Fury warning.
+Presets.FRAMES = { "BuffSentinel", "SealTracker", "Echo", "CooldownHUD", "BlessingManager", "TankKit", "RighteousFury" }
 
 local L = PK.L
 Presets.MODULE_LABELS = {
@@ -22,6 +22,7 @@ Presets.MODULE_LABELS = {
 	CooldownHUD = L["Cooldown HUD"],
 	BlessingManager = L["Blessing Manager"],
 	TankKit = L["Tank Kit"],
+	RighteousFury = L["Righteous Fury warning"],
 }
 
 -- Short names for the frame-size rows.
@@ -32,6 +33,7 @@ Presets.SHORT_LABELS = {
 	CooldownHUD = L["Cooldown bar"],
 	BlessingManager = L["Blessing buff button"],
 	TankKit = L["Tank Kit"],
+	RighteousFury = L["Righteous Fury warning"],
 }
 
 Presets.modules = {
@@ -81,6 +83,7 @@ Presets.layout = {
 	CooldownHUD = { point = "CENTER", x = 0, y = -198, scale = 1 }, -- was -190: touched the proc timers and the suns
 	BlessingManager = { point = "CENTER", x = 300, y = 0, scale = 1 },
 	TankKit = { point = "CENTER", x = 0, y = 120, scale = 1 },
+	RighteousFury = { point = "CENTER", x = 0, y = 172, scale = 1 }, -- right above the Tank Kit's own spot
 }
 
 -- Per-spec tweaks on top of Presets.layout.

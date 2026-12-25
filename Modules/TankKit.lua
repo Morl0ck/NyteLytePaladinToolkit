@@ -1,8 +1,8 @@
 local _, PK = ...
 
 -- Tank Kit (Protection preset, can be turned on for any spec):
---  * A big, flashing Righteous Fury warning while it's missing, plus a sound
---    on zone-in and ready checks.
+--  * A big, flashing Righteous Fury warning while it's missing, in a
+--    frame of its own, plus a sound on zone-in and ready checks.
 --  * Large cooldown icons for the tanking core: Judgement (labelled TAUNT
 --    while Seal of Fury is active, since Judgement taunts then), Consecration,
 --    Holy Strike, Hammer of Justice, Templar's Bulwark. State display only.
@@ -32,10 +32,12 @@ local function sealOfFuryActive()
 	return seal ~= nil and sof ~= nil and (seal.spellID == sof.spellID or seal.name == sof.name)
 end
 
-local function buildWarning(anchor)
+local function buildWarning()
+	local anchor = Frames:GetAnchor("RighteousFury")
+	anchor:SetSize(360, 40)
 	warning = CreateFrame("Frame", nil, anchor)
-	warning:SetSize(360, 40)
-	warning:SetPoint("BOTTOM", anchor, "TOP", 0, 10)
+	warning:SetAllPoints(anchor)
+	warning.anchor = anchor
 	local icon = warning:CreateTexture(nil, "ARTWORK")
 	icon:SetSize(36, 36)
 	icon:SetPoint("LEFT")
@@ -73,7 +75,7 @@ function M:Rebuild()
 	local s = settings()
 	local anchor = Frames:GetAnchor("TankKit")
 	if not warning then
-		buildWarning(anchor)
+		buildWarning()
 	end
 	for _, icon in ipairs(icons) do
 		if icon.label then
@@ -233,6 +235,7 @@ end
 function M:State()
 	return {
 		icons = #icons,
+		warningAnchor = warning and warning.anchor,
 		warningShown = warning ~= nil and warning:IsShown() == true,
 		taunt = sealOfFuryActive(),
 		ironCreed = ironCreedIcon ~= nil and ironCreedIcon:IsShown() == true,

@@ -61,14 +61,19 @@ local function setDefaults(module)
 	return out
 end
 
--- Frames that aren't a module of their own: where they start (next to
--- another frame, until they're dragged) and when they're in use.
+-- Frames that aren't a module of their own: where they start (beside: next to
+-- another frame, until they're dragged; else Presets.layout) and when they're in use.
 local EXTRA = {
 	Echo = {
 		beside = "SealTracker", x = 40, y = 12, -- leaves room for Vengeance, and the cooldowns below
 		used = function(spec)
 			return spec == "ret" and PK.Config:IsModuleEnabled("SealTracker", spec)
 				and PK.Config:GetModuleSettings("SealTracker").showEcho == true
+		end,
+	},
+	RighteousFury = {
+		used = function(spec)
+			return PK.Config:IsModuleEnabled("TankKit", spec) and PK.Config:GetModuleSettings("TankKit").rfWarning == true
 		end,
 	},
 }
@@ -109,7 +114,7 @@ function Frames:GetAnchor(module)
 	if nc and db() then
 		local d = Presets.layout[module] or { x = 0, y = 0 }
 		local point, sets = { "CENTER", d.x or 0, d.y or 0 }, setDefaults(module)
-		if EXTRA[module] then
+		if EXTRA[module] and EXTRA[module].beside then
 			point, sets = besideDefaults(EXTRA[module])
 		end
 		-- pick the spec's set first, so nothing is saved outside a spec
@@ -427,7 +432,7 @@ local SCALE_ALIASES = {
 	cd = "CooldownHUD", cooldowns = "CooldownHUD", hud = "CooldownHUD", cooldownhud = "CooldownHUD",
 	button = "BlessingManager", blessing = "BlessingManager", bless = "BlessingManager",
 	blessingmanager = "BlessingManager",
-	tank = "TankKit", tankkit = "TankKit",
+	tank = "TankKit", tankkit = "TankKit", fury = "RighteousFury", rf = "RighteousFury",
 }
 
 local function listScales()
@@ -436,7 +441,7 @@ local function listScales()
 		print(string.format("  %s: %d%%", Presets.MODULE_LABELS[module] or module,
 			math.floor(Frames:GetScale(module) * 100 + 0.5)))
 	end
-	print("  " .. L["/ptk scale <sentinel|seal|echo|cd|button|tank|all> <50-200>, or /ptk scale reset"])
+	print("  " .. L["/ptk scale <sentinel|seal|echo|cd|button|tank|fury|all> <50-200>, or /ptk scale reset"])
 	print("  " .. L["Or /ptk unlock and scroll the mouse wheel over a box."])
 end
 
